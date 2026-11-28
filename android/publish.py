@@ -188,6 +188,17 @@ def cmd_listing(api, args) -> None:
                 print(f"  {kind}: uploaded {len(files)} file(s)")
 
 
+def cmd_details(api, args) -> None:
+    body = {k: v for k, v in (("contactEmail", args.email), ("contactWebsite", args.website),
+                              ("contactPhone", args.phone)) if v is not None}
+    if not body:
+        sys.exit("Nothing to change. Pass --email, --website and/or --phone.")
+    with Edit(api, args.dry_run) as e:
+        d = e.call("details", "patch", body=body)
+        print(f"Contact details: email={d.get('contactEmail') or '-'}  website={d.get('contactWebsite') or '-'}  "
+              f"phone={'set' if d.get('contactPhone') else '-'}")
+
+
 def cmd_testers(api, args) -> None:
     with Edit(api, args.dry_run) as e:
         e.call("testers", "update", track=args.track, body={"googleGroups": args.group})
@@ -218,6 +229,11 @@ def main() -> None:
     li = sub.add_parser("listing", help="push store listing text from android/play/listing")
     li.add_argument("--images", action="store_true", help="also replace icon, feature graphic and screenshots")
 
+    de = sub.add_parser("details", help="set the public contact email, website and phone")
+    de.add_argument("--email")
+    de.add_argument("--website")
+    de.add_argument("--phone")
+
     te = sub.add_parser("testers", help="set the Google Groups allowed on a testing track")
     te.add_argument("--track", choices=TRACKS[:3], default="alpha")
     te.add_argument("--group", action="append", required=True, help="Google Group email (repeatable)")
@@ -225,7 +241,7 @@ def main() -> None:
     args = p.parse_args()
     api = service(args.key)
     {"status": cmd_status, "upload": cmd_upload, "promote": cmd_promote,
-     "listing": cmd_listing, "testers": cmd_testers}[args.cmd](api, args)
+     "listing": cmd_listing, "details": cmd_details, "testers": cmd_testers}[args.cmd](api, args)
 
 
 if __name__ == "__main__":

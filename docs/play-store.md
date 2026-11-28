@@ -23,7 +23,7 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
 `publish.py listing` (see below) rather than editing in Play Console.
 
 **Category:** Business
-**Contact email:** use a contact address you're happy to make public
+**Contact email:** beefburritosupreme@gmail.com (public on the listing; set with `publish.py details`)
 **Website:** https://github.com/jbarger/label-bridge
 **Privacy policy URL:** https://jbarger.github.io/label-bridge/privacy
 
@@ -77,6 +77,7 @@ python android\publish.py upload --build               # build + upload to close
 python android\publish.py upload --track alpha --rollout   # ...or roll it out to testers
 python android\publish.py promote --from alpha --to production --rollout --fraction 0.2
 python android\publish.py listing --images             # push listing text, icon, graphic, screenshots
+python android\publish.py details --email you@example.com --website https://...   # public contact info
 python android\publish.py testers --group label-bridge-testers@googlegroups.com
 ```
 
