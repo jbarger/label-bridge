@@ -33,6 +33,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        String crash = App.takeCrash(this);
+        if (crash != null) {
+            showCrash(crash);
+            return;
+        }
         prefs = new Prefs(this);
         setTitle("Label Bridge");
 
@@ -121,6 +126,37 @@ public class MainActivity extends Activity {
 
         adSlot.post(() -> Ads.gatherConsentThenShow(this, adSlot,
                 () -> privacy.setVisibility(Ads.privacyOptionsRequired(this) ? View.VISIBLE : View.GONE)));
+    }
+
+    /**
+     * Shown instead of the setup screen after a crash, so the error can be sent
+     * to the developer even on phones where USB debugging is unavailable.
+     */
+    private void showCrash(String report) {
+        int pad = dp(16);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, pad, pad, pad);
+        col.addView(text("Label Bridge closed unexpectedly last time. Please share this report "
+                + "with the developer so it can be fixed.", 16));
+        Button share = button("Share the report…");
+        share.setOnClickListener(v -> startActivity(Intent.createChooser(
+                new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Label Bridge crash report")
+                        .putExtra(Intent.EXTRA_TEXT, report),
+                "Share the crash report")));
+        col.addView(share);
+        Button carryOn = button("Continue to the app");
+        carryOn.setOnClickListener(v -> recreate());
+        col.addView(carryOn);
+        TextView body = text(report, 11);
+        body.setTextIsSelectable(true);
+        body.setTypeface(android.graphics.Typeface.MONOSPACE);
+        col.addView(body);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(col);
+        applySystemBarInsets(sv);
+        setContentView(sv);
     }
 
     /** Android 15+ draws apps edge to edge; keep content clear of the status and navigation bars. */
