@@ -7,6 +7,7 @@ described in docs/play-store.md ("Publishing from the command line").
     python android/publish.py upload [--track alpha] [--build] [--rollout]
     python android/publish.py listing [--images]
     python android/publish.py testers --group testers@googlegroups.com
+    python android/publish.py rollout [--track alpha]          # roll out the draft already uploaded
     python android/publish.py promote --from alpha --to production [--rollout]
 
 Every command works on one "edit" (Play's transaction). Nothing changes on Play
@@ -161,6 +162,22 @@ def cmd_promote(api, args) -> None:
         print(f"{args.source} -> {args.dest}: {new['name']} as {new['status']}")
 
 
+def cmd_rollout(api, args) -> None:
+    """Roll out the draft release already on a track (this sends it to Google for review)."""
+    with Edit(api, args.dry_run) as e:
+        cur = e.call("tracks", "get", track=args.track)
+        drafts = [r for r in cur.get("releases", []) if r.get("status") == "draft" and r.get("versionCodes")]
+        if not drafts:
+            sys.exit(f"No draft release on {args.track} to roll out.")
+        r = drafts[0]
+        new = {"name": r.get("name"), "versionCodes": r["versionCodes"],
+               "releaseNotes": r.get("releaseNotes", []), "status": "completed"}
+        if args.fraction:
+            new.update(status="inProgress", userFraction=args.fraction)
+        e.call("tracks", "update", track=args.track, body={"track": args.track, "releases": [new]})
+        print(f"Track {args.track}: {new['name']} as {new['status']}")
+
+
 def cmd_listing(api, args) -> None:
     from googleapiclient.http import MediaFileUpload
     with Edit(api, args.dry_run) as e:
@@ -226,6 +243,10 @@ def main() -> None:
     pr.add_argument("--rollout", action="store_true")
     pr.add_argument("--fraction", type=float)
 
+    ro = sub.add_parser("rollout", help="roll out the draft release on a track (sends it for review)")
+    ro.add_argument("--track", choices=TRACKS, default="alpha", help="default: alpha (closed testing)")
+    ro.add_argument("--fraction", type=float, help="staged rollout fraction, e.g. 0.2")
+
     li = sub.add_parser("listing", help="push store listing text from android/play/listing")
     li.add_argument("--images", action="store_true", help="also replace icon, feature graphic and screenshots")
 
@@ -240,7 +261,7 @@ def main() -> None:
 
     args = p.parse_args()
     api = service(args.key)
-    {"status": cmd_status, "upload": cmd_upload, "promote": cmd_promote,
+    {"status": cmd_status, "upload": cmd_upload, "promote": cmd_promote, "rollout": cmd_rollout,
      "listing": cmd_listing, "details": cmd_details, "testers": cmd_testers}[args.cmd](api, args)
 
 
