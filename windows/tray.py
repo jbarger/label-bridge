@@ -32,10 +32,14 @@ def run(cfg: dict) -> None:
         stop.set()
         icon.stop()
 
+    import updater
+
     icon = pystray.Icon(
         "LabelBridge", _icon_image(), f"{lp.APP_NAME}: drop label PDFs in the Inbox",
         menu=pystray.Menu(
             pystray.MenuItem("Open labels folder", open_inbox, default=True),
+            pystray.MenuItem(lambda it: f"Install update {updater.READY.get('version', '')}…",
+                             lambda i, it: lp.launch("update"), visible=lambda it: bool(updater.READY)),
             pystray.MenuItem("Settings…", lambda i, it: lp.launch("settings")),
             pystray.MenuItem("Print a test label", lambda i, it: lp.launch("test")),
             pystray.MenuItem("Label stuck or blank? Fix it…", lambda i, it: lp.launch("fix")),
@@ -59,7 +63,16 @@ def run(cfg: dict) -> None:
         except Exception:
             log.exception("tray notification failed")
 
+    def update_ready(rel: dict) -> None:
+        try:
+            icon.update_menu()
+            icon.notify(f"{lp.APP_NAME} {rel['version']} is ready to install. "
+                        "Right-click the tray icon and choose \"Install update\".", lp.APP_NAME)
+        except Exception:
+            log.exception("update notification failed")
+
     lp.on_event = notify
+    updater.run_background(update_ready, stop)
     worker = threading.Thread(target=lp.watch, args=(cfg, stop), name="watch", daemon=True)
     worker.start()
     icon.run()

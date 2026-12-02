@@ -11,6 +11,7 @@ Usage (LabelBridge.exe takes the same commands):
     labelprinter.py watch --no-tray     # same, without the tray icon (Ctrl+C stops)
     labelprinter.py settings            # settings window
     labelprinter.py fix                 # "label stuck at the printer" help window
+    labelprinter.py update              # check GitHub for a newer version and offer to install it
     labelprinter.py preview FILE.pdf    # write cropped preview PNGs only
     labelprinter.py print FILE.pdf      # crop + print one file now (doesn't move it)
     labelprinter.py test                # print the built-in test label
@@ -91,6 +92,7 @@ DEFAULT_CONFIG = {
     "server_enabled": True,            # accept labels from the Label Bridge phone app over home Wi-Fi
     "server_port": 8765,
     "server_token": "",                # pairing code the phone app must send; generated on first run
+    "auto_update": True,               # download new versions from GitHub in the background; installing is one click
 }
 PATH_KEYS = ("inbox", "printed_dir", "failed_dir", "preview_dir")
 
@@ -900,6 +902,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--no-tray", action="store_true")
     sub.add_parser("settings")
     sub.add_parser("fix")
+    sub.add_parser("update")
     sub.add_parser("printers")
     sub.add_parser("test")
     for name in ("preview", "print"):
@@ -919,6 +922,9 @@ def main(argv: list[str] | None = None) -> int:
     elif cmd == "fix":
         import fix_gui
         fix_gui.run()
+    elif cmd == "update":
+        import updater
+        updater.run_gui()
     elif cmd == "printers":
         for p in list_printers():
             print(p)

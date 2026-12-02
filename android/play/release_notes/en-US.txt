@@ -1,1 +1,3 @@
-If a label gets stuck at the printer or comes out blank, the app now says so and walks you through fixing it, with one tap to clear it and print the label again.
+• Pair in one step: scan the QR code in the PC app's settings.
+• If a label gets stuck at the printer or comes out blank, the app now says so and walks you through fixing it, with one tap to clear it and print the label again.
+• The app tells you when an update is ready.

@@ -112,10 +112,17 @@ class SettingsWindow:
         ttk.Button(f, text="New code", command=self.new_code).grid(row=r, column=2, sticky="e")
         r += 1
         ip = self._ip()
-        ttk.Label(f, foreground="#555", wraplength=460, justify="left", text=(
-            "On the phone: install Label Bridge from Google Play, open it, type this code and tap "
-            f"\"Find my PC\". If it can't find the PC, type this address instead: {ip}")).grid(
-            row=r, column=1, columnspan=2, sticky="w")
+        qrf = ttk.Frame(f)
+        qrf.grid(row=r, column=1, columnspan=2, sticky="w", pady=(6, 0))
+        self.qr = ttk.Label(qrf)
+        self.qr.pack(side="left", anchor="n")
+        ttk.Label(qrf, foreground="#555", wraplength=300, justify="left", text=(
+            "On the phone: install Label Bridge from Google Play, open it, tap \"Scan the PC's QR code\" "
+            "and point the camera at this square. That's all.\n\n"
+            "No camera? Type the code above and tap \"Find my PC\". If it can't find the PC, "
+            f"type this address too: {ip}")).pack(side="left", anchor="n", padx=(12, 0))
+        self.code.trace_add("write", lambda *a: self.refresh_qr())
+        self.refresh_qr()
         r += 1
         self.net_warn = ttk.Label(f, foreground="#b00020", wraplength=460, justify="left")
         self.net_warn.grid(row=r, column=1, columnspan=2, sticky="w")
@@ -150,6 +157,13 @@ class SettingsWindow:
                         variable=self.preview_only).grid(row=r, column=0, columnspan=2, sticky="w")
         ttk.Button(f, text="More settings…", command=lambda: self._open(lp.CONFIG_PATH)).grid(
             row=r, column=2, sticky="e")
+        r += 1
+        self.auto_update = tk.BooleanVar(value=bool(self.raw.get("auto_update", True)))
+        ttk.Checkbutton(f, text=f"Keep {lp.APP_NAME} up to date (you're on {lp.VERSION}). New versions download "
+                                "by themselves; the tray asks before installing.",
+                        variable=self.auto_update).grid(row=r, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        ttk.Button(f, text="Check for updates", command=lambda: lp.launch("update")).grid(
+            row=r, column=2, sticky="e", pady=(6, 0))
         r += 1
 
         bar = ttk.Frame(f)
@@ -280,6 +294,24 @@ class SettingsWindow:
         if messagebox.askyesno(lp.APP_NAME, "Make a new pairing code? Phones paired with the old code "
                                             "will need the new one typed in."):
             self.code.set(lp.new_pairing_code())
+            raw = lp.load_raw_config()  # takes effect now, so the new QR code works straight away
+            raw["server_token"] = self.code.get()
+            lp.save_raw_config(raw)
+
+    def refresh_qr(self) -> None:
+        """QR code of the pairing link (code + this PC's address) for the phone app to scan."""
+        import base64
+        import io
+        try:
+            import phone_server
+            import segno
+            link = phone_server.pairing_link(self.code.get(), self.raw.get("server_port", 8765))
+            buf = io.BytesIO()
+            segno.make(link, error="m").save(buf, kind="png", scale=5, border=2)
+            self._qr_img = tk.PhotoImage(data=base64.b64encode(buf.getvalue()))  # keep a reference
+            self.qr.configure(image=self._qr_img)
+        except Exception:
+            log.exception("couldn't draw the pairing QR code")
 
     def add_folder(self) -> None:
         d = filedialog.askdirectory(title="Choose a folder to watch for label PDFs")
@@ -299,6 +331,7 @@ class SettingsWindow:
             server_token=self.code.get(),
             extra_inboxes=list(self.extra.get(0, "end")),
             preview_only=self.preview_only.get(),
+            auto_update=self.auto_update.get(),
         )
         raw.pop("paper_name_contains", None)
         lp.save_raw_config(raw)

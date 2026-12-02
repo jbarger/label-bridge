@@ -52,7 +52,12 @@ public class MainActivity extends Activity {
         download.setOnClickListener(v -> open(PC_DOWNLOAD_URL));
         col.addView(download);
 
-        col.addView(text("\n2. Type the pairing code shown in the PC app's settings:", 14));
+        col.addView(text("\n2. Open the PC app's settings and scan the square code shown there:", 14));
+        Button scan = button("Scan the PC's QR code");
+        scan.setOnClickListener(v -> scanQr());
+        col.addView(scan);
+
+        col.addView(text("No camera? Type the pairing code shown in the PC app's settings:", 13));
         code = new EditText(this);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         code.setHint("e.g. W6XQYM");
@@ -126,6 +131,59 @@ public class MainActivity extends Activity {
 
         adSlot.post(() -> Ads.gatherConsentThenShow(this, adSlot,
                 () -> privacy.setVisibility(Ads.privacyOptionsRequired(this) ? View.VISIBLE : View.GONE)));
+        if (saved == null) handleLink(getIntent());
+        Updates.check(this);
+    }
+
+    /** The phone's camera app opened a pairing link (labelbridge://pair?...). */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleLink(intent);
+    }
+
+    private void handleLink(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return;
+        Pairing p = Pairing.parse(intent.getData().toString());
+        if (p == null) {
+            status.setText("✗ That link isn't a Label Bridge pairing code.");
+            return;
+        }
+        // A link can come from any app or web page, so ask before sending labels somewhere new.
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Pair with this PC?")
+                .setMessage("Labels you print will be sent to the Label Bridge PC at " + p.host
+                        + ".\n\nOnly continue if you just scanned the code on your own PC's screen.")
+                .setPositiveButton("Pair", (d, w) -> applyPairing(p))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void scanQr() {
+        com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions opts =
+                new com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
+                        .build();
+        status.setText("Point the camera at the square code in the PC app's settings…");
+        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(this, opts).startScan()
+                .addOnSuccessListener(b -> {
+                    Pairing p = Pairing.parse(b.getRawValue());
+                    if (p == null) status.setText("✗ That isn't a Label Bridge code. Scan the one in the PC "
+                            + "app's settings (tray icon → Settings…).");
+                    else applyPairing(p);
+                })
+                .addOnCanceledListener(() -> status.setText(""))
+                .addOnFailureListener(e -> status.setText("✗ The scanner couldn't start (" + e.getMessage()
+                        + "). Type the pairing code instead."));
+    }
+
+    private void applyPairing(Pairing p) {
+        prefs.setCode(p.code);
+        prefs.setHost(p.host, p.port);
+        code.setText(p.code);
+        host.setText(p.port == Prefs.DEFAULT_PORT ? p.host : p.host + ":" + p.port);
+        saveAndTest();
     }
 
     /** Opening the app checks for a label stuck at the printer (e.g. after a Print-menu job failed). */

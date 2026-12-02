@@ -215,3 +215,10 @@ def start(cfg: dict, results: dict) -> ThreadingHTTPServer | None:
 
 def local_ip() -> str:
     return _local_ip()
+
+
+def pairing_link(token: str, port: int) -> str:
+    """What the settings window's QR code holds. The phone app scans it (or the phone's
+    camera opens it) and saves the code and this PC's address in one go."""
+    from urllib.parse import urlencode
+    return "labelbridge://pair?" + urlencode({"code": token, "host": _local_ip(), "port": int(port)})

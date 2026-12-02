@@ -4,3 +4,4 @@ numpy>=1.26
 pywin32>=306
 zeroconf>=0.130
 pystray>=0.19
+segno>=1.6
