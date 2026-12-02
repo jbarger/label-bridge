@@ -49,6 +49,7 @@ public class ShareActivity extends Activity {
         final PrintClient client = new PrintClient(getApplicationContext());
         new Thread(() -> {
             int ok = 0;
+            PrintClient.Result stuck = null;
             for (int i = 0; i < uris.size(); i++) {
                 Uri u = uris.get(i);
                 String name = client.displayName(u);
@@ -56,15 +57,22 @@ public class ShareActivity extends Activity {
                 append(prefix + name + " …");
                 PrintClient.Result r = client.print(u);
                 if (r.ok) ok++;
+                if (r.fixable && stuck == null) stuck = r;
                 String mark = "printed".equals(r.status) ? "✓ printed"
                         : "queued".equals(r.status) ? "✓ sent (printing)"
+                        : r.fixable && "blocked".equals(r.status) ? "⚠ held back: the printer is stuck"
+                        : r.fixable ? "⚠ stuck at the printer"
                         : "stuck".equals(r.status) ? "⚠ " + r.detail : "✗ " + r.detail;
                 append("    " + mark);
             }
             final int good = ok;
-            ui.post(() -> done(good == uris.size()
-                    ? (uris.size() == 1 ? "Done." : "All " + good + " labels sent.")
-                    : (uris.size() - good) + " of " + uris.size() + " didn't print.", good == uris.size()));
+            final PrintClient.Result help = stuck;
+            ui.post(() -> {
+                done(good == uris.size()
+                        ? (uris.size() == 1 ? "Done." : "All " + good + " labels sent.")
+                        : (uris.size() - good) + " of " + uris.size() + " didn't print.", good == uris.size());
+                if (help != null) StuckHelp.show(this, help, this::finish);
+            });
         }, "send-labels").start();
     }
 

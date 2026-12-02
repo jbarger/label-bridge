@@ -56,6 +56,7 @@ public class LabelPrintService extends PrintService {
             main.post(() -> {
                 if (job.isCancelled() || job.isCompleted() || job.isFailed()) return;
                 if (res.ok) job.complete();
+                else if (res.fixable) job.fail("The label is stuck at the printer. Open Label Bridge to fix it.");
                 else job.fail(res.detail);
             });
         }, "print-job").start();
@@ -96,6 +97,8 @@ public class LabelPrintService extends PrintService {
                     if (isDestroyed()) return;
                     PrinterInfo info;
                     if (!r.ok) info = build(PrinterInfo.STATUS_UNAVAILABLE, "PC not reachable: " + r.detail);
+                    else if (r.fixable) info = build(PrinterInfo.STATUS_UNAVAILABLE,
+                            "Label stuck at the printer. Open Label Bridge to fix it.");
                     else if ("not_ready".equals(r.status)) info = build(PrinterInfo.STATUS_UNAVAILABLE, r.detail);
                     else info = build(PrinterInfo.STATUS_IDLE, "via the home PC");
                     addPrinters(Collections.singletonList(info));

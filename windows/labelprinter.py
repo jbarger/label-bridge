@@ -10,6 +10,7 @@ Usage (LabelBridge.exe takes the same commands):
     labelprinter.py watch               # hot folder + phone server + tray icon
     labelprinter.py watch --no-tray     # same, without the tray icon (Ctrl+C stops)
     labelprinter.py settings            # settings window
+    labelprinter.py fix                 # "label stuck at the printer" help window
     labelprinter.py preview FILE.pdf    # write cropped preview PNGs only
     labelprinter.py print FILE.pdf      # crop + print one file now (doesn't move it)
     labelprinter.py test                # print the built-in test label
@@ -40,7 +41,7 @@ import pymupdf
 from PIL import Image
 
 APP_NAME = "Label Bridge"
-VERSION = "2.0.1"
+VERSION = "2.1.0"
 
 FROZEN = getattr(sys, "frozen", False)
 APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
@@ -331,11 +332,22 @@ def printer_problem(printer: str) -> str | None:
     for bit, text in _PRINTER_PROBLEMS:
         if info["Status"] & bit:
             return f"{printer} {text}"
+    if stuck_jobs(printer):
+        return f"{printer} {STUCK_TEXT}"
     return None
 
 
-def _job_problem(printer: str, job_id: int, wait_s: float = 6.0) -> str | None:
-    """Watch a just-sent job briefly. None = it printed (or is printing normally)."""
+def is_stuck_message(message: str) -> bool:
+    return STUCK_TEXT in message
+
+
+def _job_problem(printer: str, job_id: int, wait_s: float = 20.0) -> str | None:
+    """Watch a just-sent job until it finishes. None = it printed.
+
+    Some printers (the D450, for one) can hang mid-label without Windows flagging
+    any error: the job just sits at "Printing". A label normally leaves the queue
+    within a few seconds, so one still there after `wait_s` is treated as stuck.
+    """
     import win32print
     deadline = time.monotonic() + wait_s
     h = win32print.OpenPrinter(printer)
@@ -345,13 +357,150 @@ def _job_problem(printer: str, job_id: int, wait_s: float = 6.0) -> str | None:
                 job = win32print.GetJob(h, job_id, 1)
             except Exception:
                 return None  # job left the queue: it was sent to the printer
+            if job["Status"] & _JOB_DONE:
+                return None
             for bit, text in _JOB_PROBLEMS:
                 if job["Status"] & bit:
                     return f"{printer} {text}"
             time.sleep(0.5)
     finally:
         win32print.ClosePrinter(h)
-    return printer_problem(printer)  # still queued: say why if Windows knows
+    return printer_problem(printer) or f"{printer} {STUCK_TEXT}"
+
+
+# ---- stuck labels ------------------------------------------------------------
+# A job that stays in the Windows queue without finishing means the printer has
+# hung (it happens with no error shown). Until it's cleared, every new label
+# would queue up behind it and then come out all at once, so new labels are
+# refused and the user gets a short checklist plus "print it again" / "cancel".
+
+STUCK_AFTER_S = 45
+STUCK_TEXT = "seems to be stuck: a label has been sitting in the print queue without printing"
+_JOB_DONE = 0x0080 | 0x1000 | 0x0100 | 0x0004  # PRINTED | COMPLETE | DELETED | DELETING
+JOB_CONTROL_DELETE = 5
+STUCK_FILE = DATA_DIR / "stuck.json"  # labels to offer to reprint, shared with the fix window
+_first_seen: dict[tuple[str, int], float] = {}
+_seen_lock = threading.Lock()
+
+# Checklist shown on the PC and sent to the phone; most likely fix first.
+FIX_STEPS = (
+    "Turn the printer off, unplug its USB cable for 10 seconds, plug it back in and turn it on.",
+    "Check the label roll feeds straight. The printing side faces up: scratch a label with a fingernail, "
+    "and the side that turns dark is the one that prints.",
+    "Close the lid firmly until it clicks.",
+    "Hold the printer's feed button for about 2 seconds so it feeds a label and finds the gaps again.",
+)
+
+
+def queue_jobs(printer: str) -> list[dict]:
+    """Jobs in the Windows queue that haven't finished (printed / deleted jobs are left out)."""
+    import win32print
+    h = win32print.OpenPrinter(printer)
+    try:
+        jobs = win32print.EnumJobs(h, 0, 999, 1)
+    finally:
+        win32print.ClosePrinter(h)
+    return [j for j in jobs if not j["Status"] & _JOB_DONE]
+
+
+def stuck_jobs(printer: str) -> list[dict]:
+    """Unfinished jobs that have been in the queue for STUCK_AFTER_S or longer."""
+    now = time.monotonic()
+    jobs = queue_jobs(printer)
+    with _seen_lock:
+        live = {(printer, j["JobId"]) for j in jobs}
+        for key in [k for k in _first_seen if k[0] == printer and k not in live]:
+            del _first_seen[key]
+        stuck = [j for j in jobs if now - _first_seen.setdefault((printer, j["JobId"]), now) >= STUCK_AFTER_S]
+    if stuck:
+        remember_stuck([j["pDocument"] for j in stuck])
+    return stuck
+
+
+def label_name(doc: str) -> str:
+    """The original file name, without the phone_/reprint prefixes added on the PC."""
+    import re
+    return re.sub(r"^(phone_)?(reprint_)?(\d{8}-\d{6}(-\d{3})?_)?", "", doc) or doc
+
+
+def remember_stuck(docs: list[str]) -> None:
+    try:
+        known = json.loads(STUCK_FILE.read_text(encoding="utf-8")) if STUCK_FILE.exists() else []
+        merged = list(dict.fromkeys([*known, *docs]))
+        if merged != known:
+            STUCK_FILE.write_text(json.dumps(merged), encoding="utf-8")
+    except Exception:
+        log.exception("could not save the stuck label list")
+
+
+def remembered_stuck() -> list[str]:
+    try:
+        return json.loads(STUCK_FILE.read_text(encoding="utf-8")) if STUCK_FILE.exists() else []
+    except Exception:
+        return []
+
+
+def fix_stuck(cfg: dict, reprint: bool) -> dict:
+    """Cancel every unfinished job on the label printer; optionally print one fresh copy of each.
+
+    Several copies of the same label (sent again while it was stuck) are reprinted
+    once. Reprints go through the Inbox like any other label. Returns a summary
+    for the fix window and the phone.
+    """
+    import win32print
+    printer = find_printer(cfg)
+    jobs = queue_jobs(printer)
+    docs = list(dict.fromkeys([*remembered_stuck(), *(j["pDocument"] for j in jobs)]))
+    h = win32print.OpenPrinter(printer)
+    try:
+        for j in jobs:
+            try:
+                win32print.SetJob(h, j["JobId"], 0, None, JOB_CONTROL_DELETE)
+            except Exception as e:
+                log.warning("could not cancel job %s: %s", j["JobId"], e)
+    finally:
+        win32print.ClosePrinter(h)
+    deadline = time.monotonic() + 20
+    while queue_jobs(printer) and time.monotonic() < deadline:  # a hung job can take a few seconds to go
+        time.sleep(0.5)
+    left = len(queue_jobs(printer))
+    log.info("cleared %d stuck job(s) on %s%s", len(jobs) - left, printer, f" ({left} still there)" if left else "")
+    STUCK_FILE.unlink(missing_ok=True)
+
+    reprinted, missing, queued_names = [], [], []
+    if reprint:
+        seen: set[str] = set()
+        for doc in docs:
+            original = label_name(doc)
+            if original in seen:
+                continue
+            seen.add(original)
+            printed, failed = cfg["printed_dir"] / doc, cfg["failed_dir"] / doc
+            if not printed.exists() and not failed.exists():
+                missing.append(original)
+                continue
+            stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
+            name = f"phone_reprint_{stamp}_{original}"[:120]
+            cfg["inbox"].mkdir(parents=True, exist_ok=True)
+            part = cfg["inbox"] / (name + ".part")
+            if printed.exists():
+                shutil.copy2(printed, part)          # keep the Printed/ history
+            else:                                    # never sent: take it back out of Failed/
+                shutil.move(str(failed), str(part))
+                failed.with_suffix(failed.suffix + ".error.txt").unlink(missing_ok=True)
+            part.rename(cfg["inbox"] / name)
+            reprinted.append(original)
+            queued_names.append(name)
+        log.info("reprinting %s", ", ".join(reprinted) or "nothing")
+    detail = (f"Cleared {len(jobs) - left} stuck label(s)." if jobs else "Nothing was stuck in the print queue.")
+    if left:
+        detail += f" {left} wouldn't clear: turn the printer off and on, then try again."
+    if reprinted:
+        detail += f" Printing again: {', '.join(reprinted)}."
+    if missing:
+        detail += f" Couldn't find {', '.join(missing)} to print again; send it again."
+    return {"cleared": len(jobs) - left, "left": left, "reprinted": reprinted,
+            "queued": queued_names, "missing": missing, "detail": detail}
 
 
 def printer_health(cfg: dict) -> tuple[bool, str]:
@@ -467,9 +616,11 @@ def print_pdf(src: Path | bytes, cfg: dict, doc_name: str, report: dict | None =
         dc.EndDoc()
     log.info("sent %d label(s) from %s to %s", len(images), doc_name, printer)
     if job_id:
-        stuck = _job_problem(printer, job_id)
+        stuck = _job_problem(printer, job_id, wait_s=20 + 3 * len(images))
         if stuck:
             log.warning("%s is waiting in the Windows print queue: %s", doc_name, stuck)
+            if is_stuck_message(stuck):
+                remember_stuck([doc_name])
             if report is not None:
                 report["problem"] = stuck
     return images
@@ -566,15 +717,28 @@ def process_file(path: Path, cfg: dict) -> bool:
         except Exception:
             log.exception("could not move %s to Failed/", path.name)
         detail = str(e) if isinstance(e, RuntimeError) else err.strip().splitlines()[-1]
+        if is_stuck_message(detail):
+            # Not sent (it's in Failed/): an earlier label is stuck. "Print it again" prints this one too.
+            remember_stuck([path.name])
+            _record(path, "blocked", detail)
+            on_event("stuck", detail)
+            return False
         _record(path, "failed", detail)
         on_event("error", f"Couldn't print {path.name}: {detail}")
         return False
     if report.get("problem"):
-        # Windows accepted it but it isn't coming out; it prints once the printer is fixed.
-        _record(path, "stuck", f"waiting in the PC's print queue: {report['problem']}")
-        on_event("warning", f"{path.name} is waiting: {report['problem']}")
+        problem = report["problem"]
+        if is_stuck_message(problem):
+            _record(path, "stuck", problem)
+            on_event("stuck", problem)
+        else:
+            # Windows accepted it but it isn't coming out; it prints once the printer is fixed.
+            _record(path, "stuck", f"waiting in the PC's print queue: {problem}")
+            on_event("warning", f"{path.name} is waiting: {problem}")
     else:
         _record(path, "printed", f"{len(images)} label(s)")
+        if not cfg["preview_only"]:
+            STUCK_FILE.unlink(missing_ok=True)  # printing works again; don't offer old labels later
     try:
         _move(path, cfg["printed_dir"])
     except Exception:
@@ -642,7 +806,7 @@ def watch(cfg: dict, stop: threading.Event | None = None) -> None:
                 if health != last_health:
                     if not health[0]:
                         log.warning("printer not ready: %s", health[1])
-                        on_event("warning", health[1])
+                        on_event("stuck" if is_stuck_message(health[1]) else "warning", health[1])
                     elif last_health is not None:
                         log.info("printer ready: %s", health[1])
                         on_event("info", f"{health[1]} is ready")
@@ -735,6 +899,7 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("watch")
     w.add_argument("--no-tray", action="store_true")
     sub.add_parser("settings")
+    sub.add_parser("fix")
     sub.add_parser("printers")
     sub.add_parser("test")
     for name in ("preview", "print"):
@@ -751,6 +916,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "settings":
         import settings_gui
         settings_gui.run()
+    elif cmd == "fix":
+        import fix_gui
+        fix_gui.run()
     elif cmd == "printers":
         for p in list_printers():
             print(p)

@@ -128,6 +128,20 @@ public class MainActivity extends Activity {
                 () -> privacy.setVisibility(Ads.privacyOptionsRequired(this) ? View.VISIBLE : View.GONE)));
     }
 
+    /** Opening the app checks for a label stuck at the printer (e.g. after a Print-menu job failed). */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (prefs == null || !prefs.isPaired() || prefs.host().isEmpty()) return;  // crash screen / not set up
+        new Thread(() -> {
+            PrintClient.Result r = new PrintClient(getApplicationContext()).ping();
+            if (r.fixable) runOnUiThread(() -> {
+                status.setText("⚠ " + r.detail);
+                StuckHelp.show(this, r);
+            });
+        }, "stuck-check").start();
+    }
+
     /**
      * Shown instead of the setup screen after a crash, so the error can be sent
      * to the developer even on phones where USB debugging is unavailable.
@@ -202,7 +216,8 @@ public class MainActivity extends Activity {
             PrintClient.Result r = new PrintClient(getApplicationContext()).ping();
             runOnUiThread(() -> {
                 host.setText(prefs.host());
-                status.setText((r.ok ? "✓ " : "✗ ") + r.detail);
+                status.setText((r.ok && !"not_ready".equals(r.status) ? "✓ " : r.ok ? "⚠ " : "✗ ") + r.detail);
+                if (r.fixable) StuckHelp.show(this, r);
             });
         }).start();
     }

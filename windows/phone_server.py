@@ -6,8 +6,13 @@ as a dropped file. The request then waits briefly so the phone can show
 "Printed" or the error.
 
     GET  /ping                      -> {"ok": true, "printer": ..., "host": ..., "app": ..., "version": ...}
-    POST /print   body = PDF bytes  -> {"status": "printed"|"stuck"|"failed"|"queued", "detail": ...}
+    POST /print   body = PDF bytes  -> {"status": "printed"|"stuck"|"blocked"|"failed"|"queued", "detail": ...}
          headers: X-Token: <server_token>, X-Filename: <url-encoded original name>
+    POST /fix     {"action": "retry"|"clear"} -> clears a stuck print queue; "retry" prints each
+                  stuck label again once -> {"status": "ok"|"stuck"|"failed"|"error", "detail": ...}
+
+Replies about a stuck printer carry "fixable": true and "fix_steps" (a checklist) so
+the app can offer the same help as the PC's fix window.
 
 The service is also advertised over mDNS/DNS-SD as _labelprinter._tcp, so the
 app can find the PC without anyone typing its IP address.
@@ -49,6 +54,14 @@ def _local_ip() -> str:
             return "127.0.0.1"
 
 
+def _fix_info(message: str) -> dict:
+    """Extra reply fields that let the phone show the 'label stuck' checklist and fix buttons."""
+    from labelprinter import FIX_STEPS, is_stuck_message
+    if not message or not is_stuck_message(message):
+        return {"fixable": False}
+    return {"fixable": True, "fix_steps": list(FIX_STEPS)}
+
+
 def _make_handler(cfg: dict, results: dict):
     # cfg is the live settings dict (updated in place when config.json changes),
     # so a new pairing code or turning phone printing off takes effect immediately.
@@ -85,9 +98,42 @@ def _make_handler(cfg: dict, results: dict):
                 ready, message = printer_health(cfg)
                 self._send(200, {"ok": True, "printer": describe_printer(cfg), "host": socket.gethostname(),
                                  "printer_ready": ready, "printer_problem": "" if ready else message,
-                                 "app": APP_NAME, "version": VERSION})
+                                 "app": APP_NAME, "version": VERSION, **_fix_info("" if ready else message)})
+
+        def _fix(self):
+            """POST /fix {"action": "retry"|"clear"}: clear a stuck print queue, optionally print again."""
+            from labelprinter import fix_stuck
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                res = fix_stuck(cfg, reprint=body.get("action") == "retry")
+            except Exception as e:
+                log.exception("fix from phone failed")
+                return self._send(500, {"status": "error", "detail": f"couldn't clear the print queue: {e}"})
+            # Wait for the reprints like /print does, so the phone can say whether they came out.
+            outcomes, deadline = [], time.monotonic() + WAIT_FOR_RESULT_S
+            pending = list(res["queued"])
+            while pending and time.monotonic() < deadline:
+                for name in [n for n in pending if n in results]:
+                    outcomes.append(results.pop(name)[0])
+                    pending.remove(name)
+                time.sleep(0.25)
+            outcomes += ["queued"] * len(pending)
+            status = ("error" if res["left"] else
+                      "stuck" if any(o in ("stuck", "blocked") for o in outcomes) else
+                      "failed" if any(o == "failed" for o in outcomes) else "ok")
+            detail = res["detail"]
+            if status == "stuck":
+                detail += " It's still not printing: work through the checklist and try again."
+            elif outcomes and status == "ok":
+                detail += " ✓ Printed."
+            self._send(200, {"status": status, "detail": detail, "fixable": status == "stuck",
+                             "reprinted": res["reprinted"], "missing": res["missing"]})
 
         def do_POST(self):
+            if self.path == "/fix":
+                if self._authorized():
+                    self._fix()
+                return
             if self.path != "/print":
                 return self._send(404, {"status": "error", "detail": "not found"})
             if not self._authorized():
@@ -111,7 +157,7 @@ def _make_handler(cfg: dict, results: dict):
             while time.monotonic() < deadline:
                 if name in results:
                     status, detail = results.pop(name)
-                    return self._send(200, {"status": status, "detail": detail})
+                    return self._send(200, {"status": status, "detail": detail, **_fix_info(detail)})
                 time.sleep(0.25)
             self._send(202, {"status": "queued", "detail": "received; still waiting for the printer"})
 

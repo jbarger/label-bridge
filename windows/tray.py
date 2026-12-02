@@ -38,6 +38,7 @@ def run(cfg: dict) -> None:
             pystray.MenuItem("Open labels folder", open_inbox, default=True),
             pystray.MenuItem("Settings…", lambda i, it: lp.launch("settings")),
             pystray.MenuItem("Print a test label", lambda i, it: lp.launch("test")),
+            pystray.MenuItem("Label stuck or blank? Fix it…", lambda i, it: lp.launch("fix")),
             pystray.MenuItem("Show log", lambda i, it: os.startfile(lp.LOG_PATH)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(f"Quit {lp.APP_NAME}", quit_app),
@@ -45,6 +46,11 @@ def run(cfg: dict) -> None:
 
     def notify(kind: str, msg: str) -> None:
         try:
+            if kind == "stuck":
+                icon.title = f"{lp.APP_NAME}: ⚠ label stuck at the printer"
+                icon.notify("A label is stuck at the printer. Opening the fix window…", lp.APP_NAME)
+                lp.launch("fix")  # only one fix window opens, however often this fires
+                return
             if kind == "warning" and not lp.HEALTH[0]:
                 icon.title = f"{lp.APP_NAME}: ⚠ {msg}"[:127]
             elif kind == "info":

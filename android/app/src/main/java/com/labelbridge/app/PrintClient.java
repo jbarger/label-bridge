@@ -22,6 +22,10 @@ final class PrintClient {
         final boolean ok;
         final String status;
         final String detail;
+        /** The PC says a label is stuck at the printer and offers /fix (clear and print again). */
+        boolean fixable;
+        /** Checklist from the PC for a stuck printer (empty from older PCs). */
+        String[] fixSteps = new String[0];
 
         Result(boolean ok, String status, String detail) {
             this.ok = ok; this.status = status; this.detail = detail;
@@ -53,6 +57,20 @@ final class PrintClient {
     /** Used by the system Print menu (LabelPrintService), which hands over PDF bytes directly. */
     Result print(final byte[] pdf, final String name) {
         return withRediscovery(() -> request("/print", pdf, name));
+    }
+
+    /**
+     * Clear a stuck print queue on the PC. With retry, the PC prints each stuck
+     * label again once (copies sent again while it was stuck are not repeated).
+     */
+    Result fix(boolean retry) {
+        final byte[] body;
+        try {
+            body = new JSONObject().put("action", retry ? "retry" : "clear").toString().getBytes("UTF-8");
+        } catch (Exception e) {
+            return new Result(false, "error", e.getMessage());
+        }
+        return withRediscovery(() -> request("/fix", body, null));
     }
 
     static byte[] readFully(InputStream in) throws IOException {
@@ -107,14 +125,18 @@ final class PrintClient {
         URL url = new URL("http://" + prefs.host() + ":" + prefs.port() + path);
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
         c.setConnectTimeout(4000);
-        c.setReadTimeout(60000);
+        c.setReadTimeout(90000);  // /fix may take ~20 s to clear a hung job, then waits for the reprint
         c.setRequestProperty("X-Token", prefs.code());
         if (body != null) {
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setFixedLengthStreamingMode(body.length);
-            c.setRequestProperty("Content-Type", "application/pdf");
-            c.setRequestProperty("X-Filename", URLEncoder.encode(filename, "UTF-8"));
+            if (filename != null) {
+                c.setRequestProperty("Content-Type", "application/pdf");
+                c.setRequestProperty("X-Filename", URLEncoder.encode(filename, "UTF-8"));
+            } else {
+                c.setRequestProperty("Content-Type", "application/json");
+            }
         }
         try {
             c.connect();
@@ -138,16 +160,27 @@ final class PrintClient {
                 if (!ok) return new Result(false, "error", j.optString("detail", "HTTP " + code));
                 String host = j.optString("host");
                 if (!j.optBoolean("printer_ready", true)) {  // older PCs don't send this
-                    return new Result(true, "not_ready", "Connected to " + host
-                            + ", but the label printer isn't ready: " + j.optString("printer_problem"));
+                    return withFix(new Result(true, "not_ready", "Connected to " + host
+                            + ", but the label printer isn't ready: " + j.optString("printer_problem")), j);
                 }
                 return new Result(true, "ok", "Connected to " + host + ", printer: " + j.optString("printer"));
             }
             String status = j.optString("status", "error");
-            return new Result("printed".equals(status) || "queued".equals(status), status, j.optString("detail"));
+            boolean ok = "printed".equals(status) || "queued".equals(status) || ("/fix".equals(path) && "ok".equals(status));
+            return withFix(new Result(ok, status, j.optString("detail")), j);
         } catch (Exception e) {
             return new Result(false, "error", "unexpected reply (HTTP " + code + ")");
         }
+    }
+
+    private static Result withFix(Result r, JSONObject j) {
+        r.fixable = j.optBoolean("fixable", false);
+        org.json.JSONArray steps = j.optJSONArray("fix_steps");
+        if (steps != null) {
+            r.fixSteps = new String[steps.length()];
+            for (int i = 0; i < steps.length(); i++) r.fixSteps[i] = steps.optString(i);
+        }
+        return r;
     }
 
     private byte[] readAll(Uri uri) throws IOException {
