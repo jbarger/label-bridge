@@ -114,8 +114,13 @@ def download(rel: dict) -> Path:
     return dest
 
 
-def install(path: Path) -> bool:
+def install(path: Path, sha256: str) -> bool:
     """Run the installer (Windows asks for permission). False if the user said no."""
+    # Check it again right before running it: the updates folder is writable by any program
+    # running as this user, and the file may have sat there since it was downloaded.
+    if _sha256(path) != sha256:
+        path.unlink(missing_ok=True)
+        raise ValueError("the downloaded installer changed since it was checked; it was deleted")
     # ShellExecute so the installer's own "needs admin" manifest brings up the UAC prompt.
     rc = ctypes.windll.shell32.ShellExecuteW(None, "open", str(path), INSTALL_ARGS, str(path.parent), 1)
     if rc <= 32:
@@ -177,7 +182,12 @@ def run_gui() -> None:
     except Exception as e:
         messagebox.showerror(lp.APP_NAME, f"The update couldn't be downloaded:\n\n{e}")
         return
-    if path and not install(path):
+    try:
+        started = bool(path) and install(path, rel["sha256"])
+    except Exception as e:
+        messagebox.showerror(lp.APP_NAME, str(e))
+        return
+    if path and not started:
         messagebox.showwarning(lp.APP_NAME, "The update wasn't installed. You can try again from the tray menu.")
 
 

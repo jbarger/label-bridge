@@ -36,7 +36,8 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
     Mobile Ads SDK and is used for advertising and analytics.
   - Data shared: the same items, shared with Google for advertising.
   - Encrypted in transit: Yes. AdMob traffic is HTTPS. The label PDFs go only to
-    your own PC on your LAN and are not "collected" under Play's definition.
+    your own PC on your LAN (HTTPS, pinned certificate, since 2.2) and are not
+    "collected" under Play's definition.
   - Users can request deletion: not applicable, because no account is created
     and no data is stored by the developer.
 - **Advertising ID declaration:** Yes, it is used for advertising.

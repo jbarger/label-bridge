@@ -33,8 +33,9 @@ code-signed. Click **More info → Run anyway**.
 
 ### Android (optional)
 1. Install **Label Bridge** from Google Play.
-2. Open it, type the **pairing code** shown in the PC's Label Bridge settings,
-   and tap **Find my PC on this Wi-Fi**.
+2. Open it, tap **Scan the PC's QR code** and point the camera at the square code
+   in the PC's Label Bridge settings. (No camera? Type the **pairing code** shown
+   there and tap **Find my PC on this Wi-Fi** while the settings window is open.)
 3. To use the ⋮ → Print menu as well, tap **Turn on in the Print menu…** once.
 
 The phone and PC must be on the same Wi-Fi, and Windows must treat that network as
@@ -75,12 +76,16 @@ Changes take effect within a couple of seconds.
 | `rotate_landscape` | `"clockwise"` or `"counterclockwise"` for landscape labels |
 | `bw_threshold` | 0–255; raise it to print light-grey text darker |
 | `label_width_in` / `label_height_in` | label size (default 4 × 6) |
-| `server_port` | port the phone app connects to (default 8765; restart after changing) |
+| `tls_port` | HTTPS port the phone app connects to (default 8766; restart after changing) |
+| `server_port` | plain-HTTP port for phone apps 2.1 and older (default 8765), used only while `allow_legacy_phones` is on |
+| `allow_legacy_phones` | also accept phone apps 2.1 and older (unencrypted). Also a checkbox in settings |
+| `max_pages` | refuse PDFs with more pages than this (default 50) |
+| `auto_update` | download new versions from GitHub in the background; the tray asks before installing |
 
 ## How it works
 
 ```
-Phone app ──HTTP (LAN, pairing code)──▶ phone_server.py ─┐
+Phone app ──HTTPS (LAN, pinned)───────▶ phone_server.py ─┐
 Drive/OneDrive folder ─────────────────────────────────┼─▶ Inbox ─▶ crop ▶ rotate ▶ scale ▶ print (GDI)
 Labels to Print folder ────────────────────────────────┘
 ```
@@ -88,8 +93,16 @@ Labels to Print folder ───────────────────
 - `windows/labelprinter.py` is the hot folder, the cropping (XY-cut on blank gaps,
   largest block wins) and the printing. It picks the driver's 4x6 / 100x150 mm
   paper size automatically.
-- `windows/phone_server.py` is a small HTTP endpoint on port 8765, advertised over
-  mDNS as `_labelprinter._tcp`. Requests without the pairing code are refused.
+- `windows/phone_server.py` is a small HTTPS endpoint on port 8766, advertised over
+  mDNS as `_labelprinter._tcp`. The PC makes its own certificate; the phone pins its
+  fingerprint (from the QR code), so another device on the Wi-Fi can neither read
+  the labels nor pose as the PC. Phones use a long pairing key from the QR code.
+  Typing the short code instead runs a handshake in which the PC proves it knows
+  the code before the phone sends it, and it only works while the PC's settings
+  window is open. Repeated wrong codes lock that address out for 15 minutes.
+  The program's firewall rule only admits devices on the local network.
+- `windows/updater.py` checks the GitHub releases once a day, downloads a newer
+  installer and checks it against GitHub's SHA-256 digest; the tray offers to install it.
 - `android/` is the Android app: share target, `PrintService` and a setup screen.
   It has one banner ad (AdMob) on the setup screen and on the print popup.
 

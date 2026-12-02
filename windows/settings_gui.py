@@ -119,10 +119,14 @@ class SettingsWindow:
         ttk.Label(qrf, foreground="#555", wraplength=300, justify="left", text=(
             "On the phone: install Label Bridge from Google Play, open it, tap \"Scan the PC's QR code\" "
             "and point the camera at this square. That's all.\n\n"
-            "No camera? Type the code above and tap \"Find my PC\". If it can't find the PC, "
-            f"type this address too: {ip}")).pack(side="left", anchor="n", padx=(12, 0))
-        self.code.trace_add("write", lambda *a: self.refresh_qr())
+            "No camera? Type the code above and tap \"Find my PC\" while this window is open. If it "
+            f"can't find the PC, type this address too: {ip}")).pack(side="left", anchor="n", padx=(12, 0))
         self.refresh_qr()
+        r += 1
+        self.legacy = tk.BooleanVar(value=bool(self.raw.get("allow_legacy_phones", False)))
+        ttk.Checkbutton(f, variable=self.legacy, text=(
+            "Also accept phones with Label Bridge 2.1 or older (not encrypted). "
+            "Turn this off once every phone has updated.")).grid(row=r, column=1, columnspan=2, sticky="w", pady=(4, 0))
         r += 1
         self.net_warn = ttk.Label(f, foreground="#b00020", wraplength=460, justify="left")
         self.net_warn.grid(row=r, column=1, columnspan=2, sticky="w")
@@ -169,13 +173,15 @@ class SettingsWindow:
         bar = ttk.Frame(f)
         bar.grid(row=r, column=0, columnspan=3, sticky="e", pady=(16, 0))
         ttk.Button(bar, text="Save", command=self.save_and_close).pack(side="left")
-        ttk.Button(bar, text="Cancel", command=root.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(bar, text="Cancel", command=self.close).pack(side="left", padx=(8, 0))
+        root.protocol("WM_DELETE_WINDOW", self.close)
 
         self.known_printers = printers
         self.size_text = ""
         self.refresh_papers(initial=True)
         self.refresh_status()
         self.root.after(4000, self.poll_printers)
+        self.keep_pairing_open()
         threading.Thread(target=self._check_network, daemon=True).start()
 
     # ------------------------------------------------------------------ helpers
@@ -291,21 +297,41 @@ class SettingsWindow:
         lp.launch("watch")
 
     def new_code(self) -> None:
-        if messagebox.askyesno(lp.APP_NAME, "Make a new pairing code? Phones paired with the old code "
-                                            "will need the new one typed in."):
-            self.code.set(lp.new_pairing_code())
+        if messagebox.askyesno(lp.APP_NAME, "Make a new pairing code? Every phone will need to scan the new "
+                                            "QR code (or type the new code) before it can print again."):
             raw = lp.load_raw_config()  # takes effect now, so the new QR code works straight away
-            raw["server_token"] = self.code.get()
+            raw["server_token"] = lp.new_pairing_code()
+            raw["server_key"] = lp.new_pairing_key()
             lp.save_raw_config(raw)
+            self.raw.update(server_token=raw["server_token"], server_key=raw["server_key"])
+            self.code.set(raw["server_token"])
+            self.refresh_qr()
+
+    def keep_pairing_open(self) -> None:
+        """Phones can pair with the short code only while this window is open."""
+        try:
+            import phone_server
+            phone_server.open_pairing_window(seconds=120)
+        except Exception:
+            log.exception("couldn't open the pairing window")
+        self.root.after(60_000, self.keep_pairing_open)
+
+    def close(self) -> None:
+        try:
+            import phone_server
+            phone_server.close_pairing_window()
+        except Exception:
+            pass
+        self.root.destroy()
 
     def refresh_qr(self) -> None:
-        """QR code of the pairing link (code + this PC's address) for the phone app to scan."""
+        """QR code of the pairing link (address, pairing key, certificate fingerprint) for the phone app."""
         import base64
         import io
         try:
             import phone_server
             import segno
-            link = phone_server.pairing_link(self.code.get(), self.raw.get("server_port", 8765))
+            link = phone_server.pairing_link(self.raw)
             buf = io.BytesIO()
             segno.make(link, error="m").save(buf, kind="png", scale=5, border=2)
             self._qr_img = tk.PhotoImage(data=base64.b64encode(buf.getvalue()))  # keep a reference
@@ -332,6 +358,7 @@ class SettingsWindow:
             extra_inboxes=list(self.extra.get(0, "end")),
             preview_only=self.preview_only.get(),
             auto_update=self.auto_update.get(),
+            allow_legacy_phones=self.legacy.get(),
         )
         raw.pop("paper_name_contains", None)
         lp.save_raw_config(raw)
@@ -359,7 +386,7 @@ class SettingsWindow:
         self.save()
         if not lp.is_running():
             lp.launch("watch")
-        self.root.destroy()
+        self.close()
 
 
 def run() -> None:

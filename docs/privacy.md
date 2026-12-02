@@ -12,11 +12,13 @@ you print shipping labels from your phone on a label printer connected to your o
 ## Your labels and files
 
 - The PDFs you print are sent **directly from your phone to your own PC over your
-  home Wi-Fi**. They are never sent to us or to any server we run. We have no servers.
+  home Wi-Fi**, encrypted (HTTPS). They are never sent to us or to any server we
+  run. We have no servers.
 - The Windows program saves the PDFs and preview images only on your PC, in
   `Documents\Label Bridge`. You can delete them at any time.
-- The app stores your PC's local network address, the pairing code, and the
-  printer's name on your phone so it can reconnect. These stay on the device.
+- The app stores your PC's local network address, the pairing code and key, the
+  PC's certificate fingerprint and the printer's name on your phone so it can
+  reconnect. These stay on the device and are left out of Android backups.
 
 ## Advertising
 

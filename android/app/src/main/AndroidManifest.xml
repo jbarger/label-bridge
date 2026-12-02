@@ -5,13 +5,16 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
-    <!-- Plain HTTP is only used to talk to the user's own PC on their home Wi-Fi. -->
+    <!-- Everything, including the user's own PC, is HTTPS (the PC's certificate is pinned).
+         No backups: the pairing key shouldn't leave the phone. -->
     <application
         android:name=".App"
         android:label="Label Bridge"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true"
-        android:allowBackup="true">
+        android:usesCleartextTraffic="false"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false">
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

@@ -1,3 +1,3 @@
+• Labels now travel encrypted between your phone and PC, and the app only ever talks to your own PC. Needs Label Bridge 2.2 or newer on the PC: scan its QR code once after updating.
 • Pair in one step: scan the QR code in the PC app's settings.
-• If a label gets stuck at the printer or comes out blank, the app now says so and walks you through fixing it, with one tap to clear it and print the label again.
-• The app tells you when an update is ready.
+• If a label gets stuck at the printer or comes out blank, the app walks you through fixing it.

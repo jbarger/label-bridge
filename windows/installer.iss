@@ -48,7 +48,7 @@ Name: "{userstartup}\Label Bridge"; Filename: "{app}\LabelBridge.exe"; Parameter
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Label Bridge"""; Flags: runhidden; Tasks: firewall
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Label Bridge"" dir=in action=allow program=""{app}\LabelBridge.exe"" profile=private enable=yes"; Flags: runhidden; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Label Bridge"" dir=in action=allow program=""{app}\LabelBridge.exe"" profile=private remoteip=localsubnet enable=yes"; Flags: runhidden; Tasks: firewall
 Filename: "{app}\LabelBridge.exe"; Parameters: "watch"; Description: "Start Label Bridge now"; Flags: postinstall nowait runasoriginaluser
 
 [UninstallRun]

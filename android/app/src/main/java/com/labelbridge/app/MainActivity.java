@@ -180,9 +180,10 @@ public class MainActivity extends Activity {
 
     private void applyPairing(Pairing p) {
         prefs.setCode(p.code);
-        prefs.setHost(p.host, p.port);
+        if (p.hasKey()) prefs.setSecure(p.key, p.fp);  // PC 2.2+: key and certificate straight from the QR code
+        prefs.setHost(p.host, p.tlsPort);
         code.setText(p.code);
-        host.setText(p.port == Prefs.DEFAULT_PORT ? p.host : p.host + ":" + p.port);
+        host.setText(p.tlsPort == Prefs.DEFAULT_TLS_PORT ? p.host : p.host + ":" + p.tlsPort);
         saveAndTest();
     }
 
@@ -258,7 +259,7 @@ public class MainActivity extends Activity {
     private void save() {
         prefs.setCode(code.getText().toString());
         String h = host.getText().toString().trim();
-        int port = Prefs.DEFAULT_PORT;
+        int port = h.equals(prefs.host()) ? prefs.tlsPort() : Prefs.DEFAULT_TLS_PORT;
         int colon = h.lastIndexOf(':');
         if (colon > 0) {
             try { port = Integer.parseInt(h.substring(colon + 1)); h = h.substring(0, colon); }
@@ -273,7 +274,8 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             PrintClient.Result r = new PrintClient(getApplicationContext()).ping();
             runOnUiThread(() -> {
-                host.setText(prefs.host());
+                host.setText(prefs.tlsPort() == Prefs.DEFAULT_TLS_PORT ? prefs.host()
+                        : prefs.host() + ":" + prefs.tlsPort());
                 status.setText((r.ok && !"not_ready".equals(r.status) ? "✓ " : r.ok ? "⚠ " : "✗ ") + r.detail);
                 if (r.fixable) StuckHelp.show(this, r);
             });

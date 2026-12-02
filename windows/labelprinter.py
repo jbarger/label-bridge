@@ -42,7 +42,7 @@ import pymupdf
 from PIL import Image
 
 APP_NAME = "Label Bridge"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 FROZEN = getattr(sys, "frozen", False)
 APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
@@ -91,10 +91,15 @@ DEFAULT_CONFIG = {
     "bw_threshold": 170,               # 0-255; grey darker than this prints black
     "server_enabled": True,            # accept labels from the Label Bridge phone app over home Wi-Fi
     "server_port": 8765,
-    "server_token": "",                # pairing code the phone app must send; generated on first run
+    "server_token": "",                # short pairing code (typed on the phone); generated on first run
+    "server_key": "",                  # long pairing key the phone app sends over HTTPS; generated on first run
+    "tls_port": 8766,                  # HTTPS port for the phone app (server_port is plain HTTP for apps 2.1 and older)
+    "allow_legacy_phones": False,      # also accept phone apps 2.1 and older (unencrypted, short code)
+    "max_pages": 50,                   # refuse PDFs with more pages than this (a runaway PDF would empty the roll)
     "auto_update": True,               # download new versions from GitHub in the background; installing is one click
 }
 PATH_KEYS = ("inbox", "printed_dir", "failed_dir", "preview_dir")
+MAX_PAGE_SIDE_PT = 50 * 72  # pages bigger than 50 inches are refused
 
 # Printer names that are almost certainly 4x6 label printers, for "auto".
 LABEL_PRINTER_HINTS = (
@@ -129,15 +134,32 @@ def save_raw_config(raw: dict) -> None:
     os.replace(tmp, CONFIG_PATH)
 
 
+def new_pairing_key() -> str:
+    """~130-bit key the phone app keeps after pairing (in the QR code, never typed)."""
+    return "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(26))
+
+
 def ensure_config() -> bool:
-    """Create config.json with a fresh pairing code if there isn't one. True if it was created."""
+    """Create config.json with fresh pairing secrets if needed. True if it was created."""
     if CONFIG_PATH.exists():
+        on_disk = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig"))
         raw = load_raw_config()
+        changed = False
         if not raw.get("server_token"):
             raw["server_token"] = new_pairing_code()
+            changed = True
+        if not raw.get("server_key"):
+            raw["server_key"] = new_pairing_key()
+            changed = True
+        if "allow_legacy_phones" not in on_disk:
+            # Upgrading from 2.1 or older: phones already paired the old way keep working
+            # until they update; the settings window explains how to turn this off.
+            raw["allow_legacy_phones"] = bool(on_disk.get("server_token"))
+            changed = True
+        if changed:
             save_raw_config(raw)
         return False
-    save_raw_config(dict(DEFAULT_CONFIG, server_token=new_pairing_code()))
+    save_raw_config(dict(DEFAULT_CONFIG, server_token=new_pairing_code(), server_key=new_pairing_key()))
     return True
 
 
@@ -270,6 +292,14 @@ def render_pdf(src: Path | bytes, cfg: dict, target: tuple[int, int] | None = No
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         if doc.page_count == 0:
             raise ValueError("PDF has no pages")
+        limit = int(cfg.get("max_pages", 50))
+        if doc.page_count > limit:
+            raise ValueError(f"PDF has {doc.page_count} pages; Label Bridge prints at most {limit} at once "
+                             "(max_pages in config.json)")
+        for p in doc:  # a giant page would need a huge bitmap just to find the label
+            if max(p.rect.width, p.rect.height) > MAX_PAGE_SIDE_PT:
+                raise ValueError(f"page {p.number + 1} is {p.rect.width / 72:.0f} x {p.rect.height / 72:.0f} "
+                                 "inches; that isn't a shipping label")
         return [render_label(p, cfg, target) for p in doc]
 
 
@@ -442,6 +472,15 @@ def remembered_stuck() -> list[str]:
         return []
 
 
+def _inside(folder: Path, name: str) -> Path | None:
+    """folder/name if `name` is a plain .pdf file name that stays inside `folder`, else None."""
+    if (not name or name != Path(name).name or any(c in name for c in ':\\/') or name in (".", "..")
+            or not name.lower().endswith(".pdf")):
+        return None
+    p = (folder / name).resolve()
+    return p if p.parent == folder.resolve() else None
+
+
 def fix_stuck(cfg: dict, reprint: bool) -> dict:
     """Cancel every unfinished job on the label printer; optionally print one fresh copy of each.
 
@@ -473,11 +512,16 @@ def fix_stuck(cfg: dict, reprint: bool) -> dict:
     if reprint:
         seen: set[str] = set()
         for doc in docs:
+            # Job names come from the Windows print queue, where any program (or a web page's
+            # title) can set them: only plain file names inside Printed/ or Failed/ are used.
+            printed, failed = _inside(cfg["printed_dir"], doc), _inside(cfg["failed_dir"], doc)
             original = label_name(doc)
+            if printed is None or failed is None:
+                log.warning("not reprinting %r: not a plain file name", doc)
+                continue
             if original in seen:
                 continue
             seen.add(original)
-            printed, failed = cfg["printed_dir"] / doc, cfg["failed_dir"] / doc
             if not printed.exists() and not failed.exists():
                 missing.append(original)
                 continue

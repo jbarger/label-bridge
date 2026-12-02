@@ -13,7 +13,11 @@ import java.util.concurrent.atomic.AtomicReference;
 final class Discovery {
     private static final String TYPE = "_labelprinter._tcp";
 
-    /** Blocking: returns {host, port} or null. Call off the UI thread. */
+    /**
+     * Blocking: returns {host, HTTPS port} or null. Call off the UI thread. Anything on the
+     * Wi-Fi can answer, so callers only ever talk to the result pinned to the paired
+     * certificate (see Tls), never with the pairing key in the clear.
+     */
     static String[] find(Context ctx, long timeoutMs) {
         final NsdManager nsd = (NsdManager) ctx.getApplicationContext().getSystemService(Context.NSD_SERVICE);
         final CountDownLatch done = new CountDownLatch(1);
@@ -34,7 +38,14 @@ final class Discovery {
 
                     @Override public void onServiceResolved(NsdServiceInfo s2) {
                         if (s2.getHost() != null) {
-                            result.set(new String[]{s2.getHost().getHostAddress(), String.valueOf(s2.getPort())});
+                            // HTTPS port from the TXT record (PC 2.2+); older PCs don't have one.
+                            int tls = s2.getPort() + 1;
+                            byte[] t = s2.getAttributes() == null ? null : s2.getAttributes().get("tls");
+                            if (t != null) {
+                                try { tls = Integer.parseInt(new String(t, java.nio.charset.StandardCharsets.UTF_8)); }
+                                catch (NumberFormatException ignored) { }
+                            }
+                            result.set(new String[]{s2.getHost().getHostAddress(), String.valueOf(tls)});
                         }
                         done.countDown();
                     }
