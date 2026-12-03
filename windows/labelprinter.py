@@ -311,6 +311,41 @@ def list_printers() -> list[str]:
     return [p[2] for p in win32print.EnumPrinters(flags)]
 
 
+# Official driver download pages, matched against the printer's brand or model (lower case).
+# Label Bridge links to them rather than shipping drivers: they belong to the printer makers.
+DRIVER_PAGES = (
+    # Quin Technology's driver finder (labelife.net). Quin builds the D450 and many
+    # white-label thermal printers sold under other names, including Phomemo models.
+    (("d450", "d-450", "d520", "d530", "quin", "labelife", "phomemo", "pm-241", "pm241",
+      "pm-246", "giraffe", "qy300"), "https://labelife.net/#/printers"),
+)
+
+
+def driver_page(brand: str) -> str:
+    """Where to download the Windows driver for this brand/model: the maker's page, or a web search."""
+    import urllib.parse
+    b = brand.strip().lower()
+    for keys, url in DRIVER_PAGES:
+        if b and any(k in b for k in keys):
+            return url
+    query = f"{brand.strip() or '4x6 thermal'} label printer driver download Windows"
+    return "https://www.google.com/search?q=" + urllib.parse.quote_plus(query)
+
+
+def connected_usb_printers() -> list[str]:
+    """Model names that USB printers report about themselves (e.g. "D450"), with or without a driver."""
+    script = ("Get-PnpDevice -PresentOnly | Where-Object InstanceId -like 'USBPRINT\\*' | ForEach-Object { "
+              "(Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_BusReportedDeviceDesc "
+              "-ErrorAction SilentlyContinue).Data }")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                             capture_output=True, text=True, timeout=20,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return list(dict.fromkeys(line.strip() for line in out.splitlines() if line.strip()))
+
+
 def find_printer(cfg: dict) -> str:
     names = list_printers()
     want = cfg.get("printer") or "auto"

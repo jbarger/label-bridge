@@ -83,14 +83,18 @@ class SettingsWindow:
             "1. Plug the label printer into this PC (or pair it over Bluetooth) and turn it on. "
             "Windows often installs it by itself within a minute.\n"
             "2. If it doesn't appear, install the Windows driver from the printer maker's website "
-            "(Rollo, Zebra, MUNBYN, iDPRT, Polono, Phomemo…).\n\n"
+            "(Rollo, Zebra, MUNBYN, iDPRT, Polono, Phomemo…). Type the brand or model below and "
+            "Label Bridge opens the right download page (for a D450, the maker's driver finder at labelife.net).\n\n"
             "This window notices the printer by itself as soon as it's installed.")).grid(
             row=0, column=0, columnspan=3, sticky="w")
         ttk.Label(self.driver_help, text="Printer brand / model:").grid(row=1, column=0, sticky="w", pady=(8, 0))
         self.brand = ttk.Entry(self.driver_help, width=24)
         self.brand.grid(row=1, column=1, sticky="w", pady=(8, 0))
-        ttk.Button(self.driver_help, text="Find its driver…", command=self.search_driver).grid(
+        ttk.Button(self.driver_help, text="Get its driver…", command=self.search_driver).grid(
             row=1, column=2, sticky="e", pady=(8, 0))
+        self.detected_note = ttk.Label(self.driver_help, foreground="#555", wraplength=470, justify="left")
+        self.detected_note.grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        self.detect_started = False
         ttk.Button(self.driver_help, text="Open Windows printer settings",
                    command=lambda: os.startfile("ms-settings:printers")).grid(
             row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
@@ -249,6 +253,7 @@ class SettingsWindow:
             self.printer_note.configure(text=f"⚠ {e}", foreground="#b00020")
             self.driver_help.grid()
             self.test_btn.state(["disabled"])
+            self.detect_usb_printer()
             return
         self.driver_help.grid_remove()
         self.test_btn.state(["!disabled"])
@@ -278,12 +283,27 @@ class SettingsWindow:
             self.refresh_health()
         self.root.after(4000, self.poll_printers)
 
+    def detect_usb_printer(self) -> None:
+        """Once per window: ask Windows which USB printers are plugged in and fill in the model."""
+        if self.detect_started:
+            return
+        self.detect_started = True
+
+        def work() -> None:
+            models = lp.connected_usb_printers()
+            self.root.after(0, lambda: self.show_detected(models))
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_detected(self, models: list[str]) -> None:
+        if not models:
+            return
+        if not self.brand.get().strip():
+            self.brand.insert(0, models[0])
+        self.detected_note.configure(text="Plugged in by USB: " + ", ".join(models))
+
     def search_driver(self) -> None:
-        import urllib.parse
         import webbrowser
-        brand = self.brand.get().strip() or "4x6 thermal label printer"
-        webbrowser.open("https://www.google.com/search?q="
-                        + urllib.parse.quote_plus(f"{brand} label printer driver download Windows"))
+        webbrowser.open(lp.driver_page(self.brand.get()))
 
     def refresh_status(self) -> None:
         running = lp.is_running()

@@ -56,7 +56,11 @@ queued (it would otherwise print hours later out of the blue). The PDF goes to
 `Failed\` with the reason, and the tray icon and phone show what to fix. If the
 printer stops partway, the phone shows ⚠ and the label prints once it's fixed.
 The settings window shows a driver-install guide while no label printer is
-installed, and spots the printer the moment its driver is in place.
+installed. It reads the model a USB printer reports (such as "D450") and opens
+that maker's driver download page (Quin's finder at labelife.net for D450 and
+other Quin-built printers, a web search otherwise). Label Bridge doesn't ship
+printer drivers: they belong to the printer makers. It spots the printer the
+moment its driver is in place.
 
 After printing, the PDF moves to `Printed\`. If something goes wrong it moves to
 `Failed\`, with a `.error.txt` explaining why, and the tray icon pops up a
