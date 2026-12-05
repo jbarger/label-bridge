@@ -24,7 +24,7 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
 
 **Category:** Business
 **Contact email:** beefburritosupreme@gmail.com (public on the listing; set with `publish.py details`)
-**Website:** https://jbarger.github.io (forwards to the GitHub repo; needed for app-ads.txt)
+**Website:** https://jbarger.github.io/label-bridge/ (landing page; app-ads.txt lives at the root, https://jbarger.github.io/app-ads.txt)
 **Privacy policy URL:** https://jbarger.github.io/label-bridge/privacy
 
 ## App content answers

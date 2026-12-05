@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label Bridge: print shipping labels from your phone</title>
+<meta name="description" content="Free Android app that prints Vinted, eBay and other shipping labels from your phone on a 4x6 thermal label printer like the D450. Over Bluetooth, no PC needed.">
+<link rel="canonical" href="https://jbarger.github.io/label-bridge/">
+<link rel="icon" href="img/favicon.png">
+<meta property="og:title" content="Label Bridge: print shipping labels from your phone">
+<meta property="og:description" content="Share a label PDF, and it comes out of your 4x6 thermal printer. Free, no PC needed.">
+<meta property="og:image" content="https://jbarger.github.io/label-bridge/img/feature-graphic.png">
+<meta property="og:type" content="website">
+<style>
+  :root { --orange: #FF7028; --orange-strong: #E2561A; --orange-text: #B84A14; --ink: #2B2522; --soft: #6B625C; --page: #FBF7F3; --line: #EFE6DE; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--page); line-height: 1.6; }
+  a { color: var(--orange-text); }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+  header.hero { padding: 56px 0 40px; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+  .brand img { width: 56px; height: 56px; border-radius: 14px; }
+  .brand span { font-size: 26px; font-weight: 600; }
+  h1 { font-size: 42px; line-height: 1.15; margin: 0 0 16px; }
+  .lead { font-size: 19px; color: var(--soft); margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .cta img { height: 64px; margin: -10px; }
+  .small { font-size: 15px; color: var(--soft); }
+  .phone { border-radius: 28px; border: 1px solid var(--line); width: 100%; max-width: 320px; display: block; margin: 0 auto; box-shadow: 0 12px 40px rgba(43,37,34,0.12); }
+  section { padding: 48px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 8px; }
+  .sub { color: var(--soft); margin: 0 0 32px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .step { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .step .n { display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 600; align-items: center; justify-content: center; margin-bottom: 10px; }
+  .step h3 { margin: 0 0 6px; font-size: 19px; }
+  .step p { margin: 0; color: var(--soft); }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 32px; }
+  .shots img { width: 100%; border-radius: 18px; border: 1px solid var(--line); }
+  .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 32px; }
+  .features div { padding-left: 30px; position: relative; }
+  .features div::before { content: "✓"; position: absolute; left: 0; color: var(--orange-strong); font-weight: 700; }
+  .features b { display: block; }
+  .features span { color: var(--soft); }
+  details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { font-weight: 600; cursor: pointer; }
+  details p { margin: 10px 0 0; color: var(--soft); }
+  footer { padding: 32px 0 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
+  footer a { margin-right: 16px; }
+  @media (max-width: 760px) {
+    header.hero { grid-template-columns: 1fr; padding-top: 32px; }
+    h1 { font-size: 32px; }
+    .steps, .shots, .features { grid-template-columns: 1fr; }
+    .shots img { max-width: 320px; margin: 0 auto; display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <div class="brand"><img src="img/icon-192.png" alt=""><span>Label Bridge</span></div>
+      <h1>Print shipping labels straight from your phone</h1>
+      <p class="lead">Sold something on Vinted? Share the label PDF to Label Bridge and it comes out of your 4x6 thermal printer, cropped and ready to stick on. Over Bluetooth, no PC needed.</p>
+      <div class="cta">
+        <a href="https://play.google.com/store/apps/details?id=com.labelbridge.app"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"></a>
+        <span class="small">Free for Android</span>
+      </div>
+    </div>
+    <img class="phone" src="img/1-home.jpg" alt="Label Bridge home screen with a Bluetooth printer ready">
+  </header>
+
+  <section>
+    <h2>How it works</h2>
+    <p class="sub">Set it up once, then every label is two taps.</p>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Pair your printer</h3><p>Pair a Bluetooth label printer like the D450 with your phone, then choose it in Label Bridge.</p></div>
+      <div class="step"><div class="n">2</div><h3>Share the label</h3><p>Open the label PDF in Vinted, eBay, Gmail or Files, tap Share, and pick Label Bridge.</p></div>
+      <div class="step"><div class="n">3</div><h3>Stick it on</h3><p>The label prints at the right size, even when the carrier sends a full-page PDF.</p></div>
+    </div>
+    <div class="shots">
+      <img src="img/1-home.jpg" alt="Setup screen showing a ready Bluetooth printer" loading="lazy">
+      <img src="img/2-printed.jpg" alt="Printing popup saying the label is printed" loading="lazy">
+      <img src="img/3-print-from-apps.jpg" alt="Steps for printing from Vinted and other apps" loading="lazy">
+    </div>
+  </section>
+
+  <section>
+    <h2>Why sellers use it</h2>
+    <p class="sub">Made by a seller who got tired of walking to the PC for every label.</p>
+    <div class="features">
+      <div><b>No PC needed</b><span>Prints over Bluetooth straight from your phone.</span></div>
+      <div><b>Crops labels automatically</b><span>Finds the label on a full-page PDF and prints it at 4x6.</span></div>
+      <div><b>Prints a batch at once</b><span>Share several labels together and they all print.</span></div>
+      <div><b>Printer check built in</b><span>A quick test walks you through it if something won't print.</span></div>
+      <div><b>USB printer? That works too</b><span>The free <a href="https://github.com/jbarger/label-bridge/releases/latest">Windows app</a> lets your phone print to a printer plugged into your PC.</span></div>
+      <div><b>Private</b><span>Labels go from your phone to your printer. They never pass through any server.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>Which printers does it work with?</summary><p>It's built and tested with the D450 (D450BT) 4x6 thermal printer over Bluetooth. Many similar Bluetooth label printers use the same commands; run the printer check in the app to find out, and share the report if yours doesn't print. Through the Windows app, any 4x6 printer installed on your PC works.</p></details>
+    <details><summary>Does it work with Vinted, eBay and Etsy?</summary><p>Yes. Any app that can share or open a label PDF works, including Vinted, eBay, Etsy, Gmail, Google Drive and Files.</p></details>
+    <details><summary>Is it free?</summary><p>Yes. The app shows a small banner ad to cover costs. There's no subscription.</p></details>
+    <details><summary>Is there an iPhone version?</summary><p>Not yet. Label Bridge is Android only for now.</p></details>
+  </section>
+
+  <footer>
+    <a href="https://jbarger.github.io/">More apps</a>
+    <a href="privacy">Privacy policy</a>
+    <a href="https://github.com/jbarger/label-bridge">Source on GitHub</a>
+    <a href="https://github.com/jbarger/label-bridge/issues">Report a problem</a>
+    <p>Label Bridge is an independent app. It isn't affiliated with or endorsed by Vinted, eBay, Etsy or any printer maker.</p>
+  </footer>
+
+</div>
+</body>
+</html>
