@@ -1,8 +1,24 @@
-Label Bridge sends shipping-label PDFs from your phone to the 4x6 thermal label printer plugged into your Windows PC. It works with Rollo, Zebra, MUNBYN, iDPRT, Polono, D450 and other 4x6 printers. Labels print full-size and sharp.
+Sold something on Vinted? Print the shipping label from your phone on the D450 thermal label printer at your PC. No emailing yourself PDFs, no cropping, no wasted labels.
 
-• Share any label PDF from Gmail, Drive, Files, eBay, Etsy, Pirate Ship or a carrier site, and choose Label Bridge.
-• Or use the regular ⋮ → Print menu in any app and pick your label printer.
-• Select several PDFs at once to print a whole batch.
-• Full-page carrier PDFs (USPS, UPS, FedEx and others) are cropped to just the label automatically, rotated if needed, and scaled to fill the 4x6 label.
+Vinted and the carriers send labels as full-page PDFs. Label Bridge finds the label on the page, crops it, rotates it if needed and prints it full-size and sharp on a 4x6 thermal label.
 
-Requires the free Label Bridge program for Windows, available from github.com/jbarger/label-bridge. The phone and PC must be on the same Wi-Fi. Your labels go straight from your phone to your PC and never pass through any server.
+HOW IT WORKS
+• When an item sells, open its shipping label PDF, tap Share and choose Label Bridge. It prints at your PC in seconds.
+• Or use the ⋮ → Print menu in any app and pick your label printer.
+• Sold several items? Select all the label PDFs at once and print the whole batch.
+• If a label gets stuck at the printer or comes out blank, the app walks you through fixing it.
+
+MADE FOR THE D450
+Label Bridge was built around the D450 4x6 thermal printer and picks its label size automatically. If the printer isn't installed yet, the PC program finds it on USB and opens the maker's driver download page.
+
+It also works with Rollo, Zebra, MUNBYN, iDPRT, Polono, Phomemo and other 4x6 label printers, and with labels from eBay, Etsy, Depop, Poshmark, Pirate Ship, USPS, UPS, FedEx and more.
+
+SETUP IN A MINUTE
+1. Install the free Label Bridge program for Windows from github.com/jbarger/label-bridge.
+2. Open its Settings and scan the QR code with this app.
+3. Print. Your phone and PC need to be on the same Wi-Fi.
+
+PRIVATE
+Labels travel encrypted, straight from your phone to your own PC. They never pass through any server.
+
+Label Bridge is an independent app. It isn't affiliated with or endorsed by Vinted or any printer maker.
