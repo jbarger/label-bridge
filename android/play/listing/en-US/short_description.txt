@@ -1,1 +1,1 @@
-Print Vinted shipping labels from your phone on your D450 thermal label printer.
+Print Vinted labels from your phone on a D450 thermal printer. No PC needed.

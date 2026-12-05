@@ -1,24 +1,27 @@
-Sold something on Vinted? Print the shipping label from your phone on the D450 thermal label printer at your PC. No emailing yourself PDFs, no cropping, no wasted labels.
+Sold something on Vinted? Print the shipping label straight from your phone on your D450 thermal label printer over Bluetooth. No PC, no emailing yourself PDFs, no cropping, no wasted labels.
 
-Vinted and the carriers send labels as full-page PDFs. Label Bridge finds the label on the page, crops it, rotates it if needed and prints it full-size and sharp on a 4x6 thermal label.
+Vinted and the carriers send labels as full-page PDFs. Label Bridge finds the label on the page, crops it, rotates it if needed and prints it full-size and sharp on a 4x6 thermal label, right from your phone.
 
 HOW IT WORKS
-• When an item sells, open its shipping label PDF, tap Share and choose Label Bridge. It prints at your PC in seconds.
+• When an item sells, open its shipping label PDF, tap Share and choose "Label Bridge · Bluetooth". It prints in seconds.
 • Or use the ⋮ → Print menu in any app and pick your label printer.
 • Sold several items? Select all the label PDFs at once and print the whole batch.
-• If a label gets stuck at the printer or comes out blank, the app walks you through fixing it.
+• Label Bridge waits for the printer to confirm each label, so you know it really printed.
+
+SET UP IN A MINUTE
+1. Pair the printer with your phone in Android's Bluetooth settings.
+2. Open Label Bridge, tap "Choose Bluetooth printer" and print a test label.
+3. Done. Share any label PDF to print it.
 
 MADE FOR THE D450
-Label Bridge was built around the D450 4x6 thermal printer and picks its label size automatically. If the printer isn't installed yet, the PC program finds it on USB and opens the maker's driver download page.
+Label Bridge was built and tested with the D450 Bluetooth 4x6 printer. Many other 4x6 Bluetooth thermal printers use the same printer language (TSPL), and the built-in printer check tells you in a minute whether yours works.
 
-It also works with Rollo, Zebra, MUNBYN, iDPRT, Polono, Phomemo and other 4x6 label printers, and with labels from eBay, Etsy, Depop, Poshmark, Pirate Ship, USPS, UPS, FedEx and more.
+PRINTER PLUGGED INTO A PC?
+Label Bridge also works with any 4x6 printer connected to a Windows PC (Rollo, Zebra, MUNBYN, iDPRT, Polono, Phomemo and more) through the free Label Bridge for Windows program from github.com/jbarger/label-bridge. Set up Bluetooth, the PC, or both, and pick per label: the Share menu shows "Label Bridge · Bluetooth" and "Label Bridge · PC".
 
-SETUP IN A MINUTE
-1. Install the free Label Bridge program for Windows from github.com/jbarger/label-bridge.
-2. Open its Settings and scan the QR code with this app.
-3. Print. Your phone and PC need to be on the same Wi-Fi.
+Works with labels from Vinted, eBay, Etsy, Depop, Poshmark, Pirate Ship, USPS, UPS, FedEx and more.
 
 PRIVATE
-Labels travel encrypted, straight from your phone to your own PC. They never pass through any server.
+Labels go straight from your phone to your own printer (or your own PC, encrypted). They never pass through any server.
 
 Label Bridge is an independent app. It isn't affiliated with or endorsed by Vinted or any printer maker.
