@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
+    <!-- Printing straight to a label printer already paired with this phone (no scanning for devices). -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
     <!-- Everything, including the user's own PC, is HTTPS (the PC's certificate is pinned).
          No backups: the pairing key shouldn't leave the phone. -->
     <application
@@ -43,13 +48,22 @@
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
 
-        <!-- Shows up in the Share sheet (one or many PDFs) and in "Open with". -->
+        <!-- Prints shared PDFs. Started by the Share entries below or by the app itself. -->
         <activity
             android:name=".ShareActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="Label Bridge"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog">
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog" />
+
+        <!-- Share sheet and "Open with": one entry per way of printing that's set up
+             (switched on and off by ShareTargets), or a plain entry that opens setup. -->
+        <activity-alias
+            android:name=".ShareBluetooth"
+            android:targetActivity=".ShareActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="Label Bridge · Bluetooth">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
@@ -61,9 +75,51 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".SharePc"
+            android:targetActivity=".ShareActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="Label Bridge · PC">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ShareSetup"
+            android:targetActivity=".ShareActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:label="Label Bridge">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity-alias>
 
-        <!-- Adds the PC's label printer to the system ⋮ → Print menu in every app. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Adds the label printers (Bluetooth and/or via the PC) to the ⋮ → Print menu in every app. -->
         <service
             android:name=".LabelPrintService"
             android:exported="true"

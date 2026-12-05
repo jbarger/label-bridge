@@ -5,7 +5,8 @@ dialog**. That works from your PC's folders and from your Android phone.
 
 - **Windows:** drop a label PDF into the *Labels to Print* folder and it prints.
 - **Android:** tap **Share → Label Bridge** on any label PDF, or use the normal
-  **⋮ → Print** menu, and it prints on the label printer at your PC.
+  **⋮ → Print** menu, and it prints on the label printer at your PC, or straight to a
+  Bluetooth label printer such as the D450 with no PC at all (app 2.3+).
 
 Carrier PDFs are usually a full letter page with the label in one corner plus
 instructions. Label Bridge finds the label on the page, crops to it, rotates it to
@@ -17,7 +18,7 @@ MUNBYN, iDPRT, Polono, Phomemo, Jadens, Arkscan and D450.
 
 ## Install
 
-### Windows (required)
+### Windows (needed unless you print over Bluetooth)
 1. Download **LabelBridge-Setup.exe** from the
    [latest release](https://github.com/jbarger/label-bridge/releases/latest) and run it.
 2. Leave the three options ticked: start with Windows, allow phones on home Wi-Fi,
@@ -31,14 +32,24 @@ the icon for the labels folder, Settings, a test print, the log, or Quit.
 Windows SmartScreen may warn that the installer is unrecognised, because it isn't
 code-signed. Click **More info → Run anyway**.
 
-### Android (optional)
+### Android
 1. Install **Label Bridge** from Google Play.
-2. Open it, tap **Scan the PC's QR code** and point the camera at the square code
+2. **Bluetooth printer (no PC):** pair the printer with the phone in Android's Bluetooth
+   settings, then in Label Bridge tap **Choose Bluetooth printer…** and **Print a test
+   label over Bluetooth**. The phone crops and sizes labels itself and sends them in the
+   printer's TSPL language (see [docs/d450-protocol.md](docs/d450-protocol.md)). Tested
+   with the D450; most 4x6 thermal printers with Bluetooth speak TSPL too.
+3. **Through the PC instead:** open it, tap **Scan the PC's QR code** and point the camera at the square code
    in the PC's Label Bridge settings. (No camera? Type the **pairing code** shown
    there and tap **Find my PC on this Wi-Fi** while the settings window is open.)
-3. To use the ⋮ → Print menu as well, tap **Turn on in the Print menu…** once.
+Bluetooth and the PC can both be set up. Each one gets its own Share entry
+(**Label Bridge · Bluetooth**, **Label Bridge · PC**) and its own printer in the
+⋮ → Print menu, so you pick per label. If a Bluetooth printer won't print, **Not
+printing? Run a printer check…** prints two small tests and builds a report to share.
 
-The phone and PC must be on the same Wi-Fi, and Windows must treat that network as
+4. To use the ⋮ → Print menu as well, tap **Turn on in the Print menu…** once.
+
+For printing through the PC, the phone and PC must be on the same Wi-Fi, and Windows must treat that network as
 **Private**. The settings window warns you if it is set to Public.
 
 ## Everyday use

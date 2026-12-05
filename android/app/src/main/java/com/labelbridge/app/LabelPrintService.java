@@ -12,16 +12,22 @@ import android.printservice.PrintService;
 import android.printservice.PrinterDiscoverySession;
 
 import java.io.FileInputStream;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Makes the PC's label printer appear in Android's ⋮ → Print menu.
- * Android renders whatever is being printed to a PDF; we send that PDF to the PC,
- * which crops it to the label and prints it, exactly like the Share route.
+ * Adds Label Bridge's printers to Android's ⋮ → Print menu: one for the Bluetooth printer
+ * and one for printing through the PC, for whichever are set up. Android renders whatever is
+ * being printed to a PDF; we print that PDF exactly like the matching Share entry.
  */
 public class LabelPrintService extends PrintService {
-    private static final String LOCAL_ID = "pc-label-printer";
+    private static final String PC_ID = "pc-label-printer";  // unchanged since 2.0, so saved choices still work
+    private static final String BT_ID = "bt-label-printer";
+
+    private static String route(PrinterId id) {
+        return BT_ID.equals(id.getLocalId()) ? Prefs.BLUETOOTH : Prefs.PC;
+    }
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
@@ -36,8 +42,9 @@ public class LabelPrintService extends PrintService {
 
     @Override
     protected void onPrintJobQueued(final PrintJob job) {
-        if (!new Prefs(this).isPaired()) {
-            job.fail("Open the Label Bridge app and enter the pairing code first.");
+        final String route = route(job.getInfo().getPrinterId());
+        if (!new Prefs(this).ready(route)) {
+            job.fail(Printing.notReadyMessage(route));
             return;
         }
         job.start();
@@ -48,7 +55,7 @@ public class LabelPrintService extends PrintService {
             try (ParcelFileDescriptor fd = pfd;
                  FileInputStream in = new FileInputStream(fd.getFileDescriptor())) {
                 byte[] pdf = PrintClient.readFully(in);
-                r = new PrintClient(getApplicationContext()).print(pdf, name.toLowerCase().endsWith(".pdf") ? name : name + ".pdf");
+                r = Printing.print(getApplicationContext(), route, pdf, name.toLowerCase().endsWith(".pdf") ? name : name + ".pdf");
             } catch (Exception e) {
                 r = new PrintClient.Result(false, "error", "couldn't read the print job: " + e.getMessage());
             }
@@ -63,10 +70,10 @@ public class LabelPrintService extends PrintService {
     }
 
     private final class Session extends PrinterDiscoverySession {
-        private PrinterInfo build(int status, String description) {
-            PrinterId id = generatePrinterId(LOCAL_ID);
+        private PrinterInfo build(String route, int status, String description) {
+            PrinterId id = generatePrinterId(Prefs.BLUETOOTH.equals(route) ? BT_ID : PC_ID);
             PrinterCapabilitiesInfo caps = new PrinterCapabilitiesInfo.Builder(id)
-                    // Letter first: apps pass full pages through untouched and the PC finds the label.
+                    // Letter first: apps pass full pages through untouched and Label Bridge finds the label.
                     .addMediaSize(PrintAttributes.MediaSize.NA_LETTER, true)
                     .addMediaSize(new PrintAttributes.MediaSize("LABEL_4X6", "4 x 6 in label", 4000, 6000), false)
                     .addResolution(new PrintAttributes.Resolution("r203", "203 dpi", 203, 203), true)
@@ -74,33 +81,43 @@ public class LabelPrintService extends PrintService {
                             PrintAttributes.COLOR_MODE_MONOCHROME)
                     .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                     .build();
-            String printer = new Prefs(LabelPrintService.this).printerName();
-            String label = printer.isEmpty() || printer.startsWith("none") || printer.startsWith("PREVIEW")
-                    ? "Label printer (Label Bridge)" : printer + " (Label Bridge)";
-            PrinterInfo.Builder b = new PrinterInfo.Builder(id, label, status)
+            PrinterInfo.Builder b = new PrinterInfo.Builder(id, Printing.printerLabel(LabelPrintService.this, route), status)
                     .setCapabilities(caps);
             if (description != null) b.setDescription(description);
             return b.build();
         }
 
-        @Override
-        public void onStartPrinterDiscovery(List<PrinterId> priorityList) {
-            addPrinters(Collections.singletonList(build(PrinterInfo.STATUS_IDLE, "via the home PC")));
+        private String where(String route) {
+            return Prefs.BLUETOOTH.equals(route) ? "over Bluetooth, no PC needed" : "via the home PC";
         }
 
-        /** When the printer is selected, check the PC is reachable so the dialog can say so. */
+        @Override
+        public void onStartPrinterDiscovery(List<PrinterId> priorityList) {
+            Prefs p = new Prefs(LabelPrintService.this);
+            List<PrinterInfo> list = new ArrayList<>();
+            if (p.btReady()) list.add(build(Prefs.BLUETOOTH, PrinterInfo.STATUS_IDLE, where(Prefs.BLUETOOTH)));
+            if (p.pcReady()) list.add(build(Prefs.PC, PrinterInfo.STATUS_IDLE, where(Prefs.PC)));
+            if (list.isEmpty()) list.add(build(Prefs.PC, PrinterInfo.STATUS_UNAVAILABLE,
+                    "Open Label Bridge to set up your printer"));
+            addPrinters(list);
+        }
+
+        /** When a printer is selected, check it's reachable so the dialog can say so. */
         @Override
         public void onStartPrinterStateTracking(PrinterId printerId) {
+            final String route = route(printerId);
+            if (!new Prefs(LabelPrintService.this).ready(route)) return;
             new Thread(() -> {
-                PrintClient.Result r = new PrintClient(getApplicationContext()).ping();
+                PrintClient.Result r = Printing.ping(getApplicationContext(), route);
                 main.post(() -> {
                     if (isDestroyed()) return;
                     PrinterInfo info;
-                    if (!r.ok) info = build(PrinterInfo.STATUS_UNAVAILABLE, "PC not reachable: " + r.detail);
-                    else if (r.fixable) info = build(PrinterInfo.STATUS_UNAVAILABLE,
+                    if ("not_ready".equals(r.status)) info = build(route, PrinterInfo.STATUS_UNAVAILABLE, r.detail);
+                    else if (!r.ok) info = build(route, PrinterInfo.STATUS_UNAVAILABLE,
+                            (Prefs.BLUETOOTH.equals(route) ? "" : "PC not reachable: ") + r.detail);
+                    else if (r.fixable) info = build(route, PrinterInfo.STATUS_UNAVAILABLE,
                             "Label stuck at the printer. Open Label Bridge to fix it.");
-                    else if ("not_ready".equals(r.status)) info = build(PrinterInfo.STATUS_UNAVAILABLE, r.detail);
-                    else info = build(PrinterInfo.STATUS_IDLE, "via the home PC");
+                    else info = build(route, PrinterInfo.STATUS_IDLE, where(route));
                     addPrinters(Collections.singletonList(info));
                 });
             }, "printer-check").start();

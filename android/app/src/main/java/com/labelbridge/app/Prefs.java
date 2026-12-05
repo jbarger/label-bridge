@@ -13,8 +13,10 @@ final class Prefs {
     static final int DEFAULT_TLS_PORT = 8766;
 
     private final SharedPreferences sp;
+    private final Context app;
 
     Prefs(Context c) {
+        app = c.getApplicationContext();
         sp = c.getSharedPreferences("pairing", Context.MODE_PRIVATE);
     }
 
@@ -33,7 +35,8 @@ final class Prefs {
         String c = code.trim().toUpperCase();
         SharedPreferences.Editor e = sp.edit().putString("code", c);
         if (!c.equals(code())) e.remove("key").remove("fp");
-        e.apply();
+        e.commit();
+        ShareTargets.sync(app);
     }
 
     void setSecure(String key, String fingerprint) {
@@ -45,6 +48,34 @@ final class Prefs {
 
     void setPrinterName(String name) {
         sp.edit().putString("printer", name == null ? "" : name).apply();
+    }
+
+    // ---------------------------------------------------------------- the two ways to print
+    // Bluetooth (straight to a printer paired with this phone) and PC (through Label Bridge for
+    // Windows) are set up independently. Each one that's set up gets its own Share entry and
+    // its own printer in the Print menu (see ShareTargets and LabelPrintService).
+    static final String BLUETOOTH = "bluetooth";
+    static final String PC = "pc";
+
+    String btAddress() { return sp.getString("bt_address", ""); }
+    String btName() { return sp.getString("bt_name", ""); }
+    boolean btReady() { return !btAddress().isEmpty(); }
+    boolean pcReady() { return isPaired(); }
+    boolean ready(String route) { return BLUETOOTH.equals(route) ? btReady() : pcReady(); }
+
+    void setBluetoothPrinter(String name, String address) {
+        sp.edit().putString("bt_name", name).putString("bt_address", address).commit();
+        ShareTargets.sync(app);
+    }
+
+    void forgetBluetooth() {
+        sp.edit().remove("bt_name").remove("bt_address").commit();
+        ShareTargets.sync(app);
+    }
+
+    void forgetPc() {
+        sp.edit().remove("code").remove("key").remove("fp").remove("host").remove("tls_port").remove("printer").commit();
+        ShareTargets.sync(app);
     }
 
     /** Has the long key and pinned certificate (paired the 2.2 way). */

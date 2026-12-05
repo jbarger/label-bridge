@@ -20,8 +20,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-/** Receives one or many PDFs from the Share sheet / "Open with" and sends each to the PC in turn. */
+/** Receives one or many PDFs from a Share entry / "Open with" and prints each in turn, by Bluetooth or through the PC. */
 public class ShareActivity extends Activity {
+    /** Which way to print when the app itself starts this screen ("Choose PDFs to print…"). */
+    static final String EXTRA_ROUTE = "route";
 
     private TextView log;
     private ProgressBar spinner;
@@ -31,12 +33,23 @@ public class ShareActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        setTitle("Label Bridge");
+        // The Share entry that was tapped decides the way to print: "Label Bridge · Bluetooth" or "· PC".
+        String asked = getIntent().getStringExtra(EXTRA_ROUTE);
+        String chosen = asked != null ? asked : ShareTargets.route(getComponentName().getClassName());
+        if (chosen == null) {  // the plain "Label Bridge" entry, e.g. right after an update: use what's set up
+            Prefs p = new Prefs(this);
+            chosen = p.pcReady() ? Prefs.PC : p.btReady() ? Prefs.BLUETOOTH : null;
+        }
+        final String route = chosen;
+        setTitle(Prefs.BLUETOOTH.equals(route) ? "Label Bridge · Bluetooth" : "Label Bridge · PC");
         buildUi();
 
-        if (!new Prefs(this).isPaired()) {
+        if (route == null || !new Prefs(this).ready(route)) {
             startActivity(new Intent(this, MainActivity.class)
-                    .putExtra(MainActivity.EXTRA_MESSAGE, "Enter the pairing code first, then share the label again."));
+                    .putExtra(MainActivity.EXTRA_MESSAGE, route == null
+                            ? "Set up your printer first (a Bluetooth printer, or your PC), then share the label again."
+                            : Printing.notReadyMessage(route)));
+            ShareTargets.sync(this);
             finish();
             return;
         }
@@ -47,6 +60,7 @@ public class ShareActivity extends Activity {
             return;
         }
         final PrintClient client = new PrintClient(getApplicationContext());
+        final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             int ok = 0;
             PrintClient.Result stuck = null;
@@ -55,7 +69,7 @@ public class ShareActivity extends Activity {
                 String name = client.displayName(u);
                 String prefix = uris.size() > 1 ? (i + 1) + "/" + uris.size() + "  " : "";
                 append(prefix + name + " …");
-                PrintClient.Result r = client.print(u);
+                PrintClient.Result r = Printing.print(app, route, u);
                 if (r.ok) ok++;
                 if (r.fixable && stuck == null) stuck = r;
                 String mark = "printed".equals(r.status) ? "✓ printed"

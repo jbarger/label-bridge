@@ -19,6 +19,12 @@ public final class App extends Application {
     static final String CRASH_FILE = "last-crash.txt";
 
     @Override
+    public void onCreate() {
+        super.onCreate();
+        ShareTargets.sync(this);  // Share entries follow what's set up (also right after an update)
+    }
+
+    @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
         final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();

@@ -320,7 +320,7 @@ final class PrintClient {
 
     // ------------------------------------------------------------------ files
 
-    private byte[] readAll(Uri uri) throws IOException {
+    byte[] readAll(Uri uri) throws IOException {
         InputStream in = ctx.getContentResolver().openInputStream(uri);
         if (in == null) throw new IOException("no data");
         return readStream(in);
