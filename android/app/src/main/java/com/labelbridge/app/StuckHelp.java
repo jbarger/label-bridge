@@ -28,7 +28,7 @@ final class StuckHelp {
     };
 
     /** Plain Material light: some phones' DeviceDefault dialogs draw dark-mode (white) text on a light sheet. */
-    private static final int THEME = android.R.style.Theme_Material_Light_Dialog_Alert;
+    private static final int THEME = Brand.DIALOG;
 
     private static boolean showing;
 

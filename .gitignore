@@ -21,6 +21,7 @@ android/.gradle/
 android/.kotlin/
 android/local.properties
 android/app/src/main/res/mipmap-*/
+!android/app/src/main/res/mipmap-anydpi-v26/
 *.apk
 *.aab
 *.idsig

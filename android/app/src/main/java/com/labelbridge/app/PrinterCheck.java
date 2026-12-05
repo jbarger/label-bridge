@@ -43,7 +43,7 @@ final class PrinterCheck {
         log.setPadding(pad, pad / 2, pad, pad / 2);
         ScrollView sv = new ScrollView(act);
         sv.addView(log);
-        dialog = new AlertDialog.Builder(act, android.R.style.Theme_Material_Light_Dialog_Alert)
+        dialog = new AlertDialog.Builder(act, Brand.DIALOG)
                 .setTitle("Printer check")
                 .setView(sv)
                 .setPositiveButton("Close", null)
@@ -152,7 +152,7 @@ final class PrinterCheck {
         AtomicInteger pick = new AtomicInteger(answers.length - 1);
         act.runOnUiThread(() -> {
             // Up to three answers, as the dialog's own buttons (a message and a list can't share a dialog).
-            AlertDialog.Builder b = new AlertDialog.Builder(act, android.R.style.Theme_Material_Light_Dialog_Alert)
+            AlertDialog.Builder b = new AlertDialog.Builder(act, Brand.DIALOG)
                     .setMessage(question)
                     .setCancelable(false)
                     .setPositiveButton(answers[0], (d, w) -> { pick.set(0); done.countDown(); });

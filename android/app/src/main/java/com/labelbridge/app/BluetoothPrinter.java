@@ -121,7 +121,7 @@ final class BluetoothPrinter {
     PrintClient.Result printTest() {
         return withSocket(link -> {
             link.page(Tspl.page(testLabel(), Tspl.WIDTH, Tspl.HEIGHT));
-            return "printed a test label";
+            return "Test label printed. The border should look even all round.";
         });
     }
 

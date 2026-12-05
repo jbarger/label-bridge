@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -25,7 +24,7 @@ public class ShareActivity extends Activity {
     /** Which way to print when the app itself starts this screen ("Choose PDFs to print…"). */
     static final String EXTRA_ROUTE = "route";
 
-    private TextView log;
+    private TextView log, title;
     private ProgressBar spinner;
     private Button close;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -42,7 +41,7 @@ public class ShareActivity extends Activity {
         }
         final String route = chosen;
         setTitle(Prefs.BLUETOOTH.equals(route) ? "Label Bridge · Bluetooth" : "Label Bridge · PC");
-        buildUi();
+        buildUi(Prefs.BLUETOOTH.equals(route) ? "Printing over Bluetooth" : "Printing through your PC");
 
         if (route == null || !new Prefs(this).ready(route)) {
             startActivity(new Intent(this, MainActivity.class)
@@ -83,7 +82,7 @@ public class ShareActivity extends Activity {
             final PrintClient.Result help = stuck;
             ui.post(() -> {
                 done(good == uris.size()
-                        ? (uris.size() == 1 ? "Done." : "All " + good + " labels sent.")
+                        ? (uris.size() == 1 ? "Done! Your label's ready to stick on." : "Done! All " + good + " labels sent.")
                         : (uris.size() - good) + " of " + uris.size() + " didn't print.", good == uris.size());
                 if (help != null) StuckHelp.show(this, help, this::finish);
             });
@@ -111,24 +110,36 @@ public class ShareActivity extends Activity {
         return new ArrayList<>(set);
     }
 
-    private void buildUi() {
+    private void buildUi(String heading) {
         int pad = dp(20);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad / 2, pad, pad / 2);
+        root.setPadding(pad, pad, pad, pad / 2);
         root.setMinimumWidth(dp(300));
+        root.setBackgroundColor(0xFFFFFFFF);
 
+        // Logo and what's happening, then the spinner beside the first line of progress.
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.ic_logo);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        llp.rightMargin = dp(12);
+        top.addView(logo, llp);
+        title = Brand.bold(Brand.text(this, heading, 18, Brand.INK));
+        top.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         spinner = new ProgressBar(this);
-        root.addView(spinner);
+        top.addView(spinner, new LinearLayout.LayoutParams(dp(28), dp(28)));
+        root.addView(top);
 
-        log = new TextView(this);
-        log.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        log.setPadding(0, dp(8), 0, dp(8));
+        log = Brand.text(this, "", 15, Brand.INK);
+        log.setPadding(0, dp(14), 0, dp(12));
         root.addView(log);
 
-        close = new Button(this);
-        close.setText("Close");
+        close = Brand.secondary(this, "Close");
         close.setEnabled(false);
+        close.setAlpha(0.4f);  // faded until printing finishes
         close.setOnClickListener(v -> finish());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -154,7 +165,9 @@ public class ShareActivity extends Activity {
     private void done(String summary, boolean allGood) {
         spinner.setVisibility(android.view.View.GONE);
         log.append((log.length() == 0 ? "" : "\n\n") + summary);
+        if (allGood) title.setText("Printed");
         close.setEnabled(true);
+        close.setAlpha(1f);
         setFinishOnTouchOutside(true);
         if (allGood) ui.postDelayed(this::finish, 4000);
     }

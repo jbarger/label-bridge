@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Setup screen: warm off-white page, our own header instead of an action bar. -->
+    <style name="LabelBridge" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/brand_orange</item>
+        <item name="android:colorPrimaryDark">@color/page</item>
+        <item name="android:colorAccent">@color/brand_orange_strong</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:alertDialogTheme">@style/LabelBridge.Dialog</item>
+    </style>
+
+    <!-- Dialogs: light Material (Motorola's DeviceDefault dialogs draw white text on light sheets). -->
+    <style name="LabelBridge.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/brand_orange_strong</item>
+    </style>
+
+    <!-- The printing popup opened from the Share sheet. -->
+    <style name="LabelBridge.Popup" parent="android:Theme.Material.Light.Dialog">
+        <item name="android:colorAccent">@color/brand_orange_strong</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

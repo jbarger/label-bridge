@@ -66,7 +66,7 @@ final class Updates {
 
     private static void askRestart(Activity a, AppUpdateManager m) {
         if (a.isFinishing()) return;
-        new AlertDialog.Builder(a, android.R.style.Theme_Material_Light_Dialog_Alert)
+        new AlertDialog.Builder(a, Brand.DIALOG)
                 .setTitle("Update ready")
                 .setMessage("A new version of Label Bridge has downloaded. Restart the app to use it? "
                         + "Your pairing is kept.")

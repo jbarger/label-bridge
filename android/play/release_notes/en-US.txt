@@ -1,3 +1,3 @@
-• New: print straight to a Bluetooth label printer such as the D450, with no PC needed. Pair the printer with your phone, then choose it in Label Bridge.
-• Use Bluetooth, your PC, or both: the Share menu shows "Label Bridge · Bluetooth" and "Label Bridge · PC", and the Print menu lists each printer.
-• New printer check walks you through a quick test if a Bluetooth printer won't print.
+• A fresh new look: clearer cards that show what's set up and what to tap next
+• One-tap "Print a label" for Bluetooth and PC printing
+• New app icon, and a tidier printing popup

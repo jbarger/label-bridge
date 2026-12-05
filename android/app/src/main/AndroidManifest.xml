@@ -29,7 +29,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@android:style/Theme.DeviceDefault.Light">
+            android:theme="@style/LabelBridge">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -54,7 +54,7 @@
             android:exported="false"
             android:label="Label Bridge"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog" />
+            android:theme="@style/LabelBridge.Popup" />
 
         <!-- Share sheet and "Open with": one entry per way of printing that's set up
              (switched on and off by ShareTargets), or a plain entry that opens setup. -->

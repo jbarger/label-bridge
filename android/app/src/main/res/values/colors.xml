@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Label Bridge brand colours. Brand.java has the same values for views built in code. -->
+<resources>
+    <color name="brand_orange">#FF7028</color>
+    <color name="brand_orange_strong">#E2561A</color>
+    <color name="ink">#2B2522</color>
+    <color name="page">#FBF7F3</color>
+</resources>

@@ -32,8 +32,9 @@ public class MainActivity extends Activity {
 
     private Prefs prefs;
     private EditText code, host;
-    private TextView status, note, btStatus, btState, pcState;
-    private Button forgetBt, forgetPc;
+    private TextView intro, status, note, btStatus, btState, pcState, btPill, pcPill;
+    private Button btMain, pcMain, getPcApp, btTest, btCheck, btChange, btRemove, pcTest, pcMore, pcRemove;
+    private LinearLayout pcManual;
     private String pickRoute = Prefs.PC;
     private Button privacy;
 
@@ -51,102 +52,130 @@ public class MainActivity extends Activity {
         int pad = dp(16);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(pad, pad, pad, pad);
+        col.setPadding(pad, dp(20), pad, dp(24));
 
-        col.addView(text("Print shipping labels from this phone on your 4x6 label printer. "
-                + "Set up either way below, or both.", 16));
-        note = text("", 15);
+        col.addView(Brand.header(this, "Shipping labels, printed in a tap"));
+        intro = Brand.text(this, "", 16, Brand.INK);
+        intro.setPadding(0, dp(18), 0, 0);
+        col.addView(intro);
+        note = Brand.bold(Brand.text(this, "", 15, Brand.ORANGE_TEXT));
         note.setPadding(0, dp(8), 0, 0);
         col.addView(note);
 
         // ---------------- Bluetooth card
-        LinearLayout bt = card(col);
-        bt.addView(heading("Bluetooth printer"));
-        btState = text("", 15);
+        LinearLayout bt = Brand.card(this, col);
+        btPill = Brand.titleRow(this, bt, R.drawable.ic_bluetooth, "Bluetooth printer", true);
+        btState = Brand.text(this, "", 15, Brand.INK_SOFT);
+        btState.setPadding(0, dp(8), 0, 0);
         bt.addView(btState);
-        bt.addView(text("Printer with Bluetooth, like the D450? Print straight from this phone, no PC needed. "
-                + "Pair the printer once in Android's Bluetooth settings, then choose it here.", 14));
-        Button chooseBt = button("Choose Bluetooth printer…");
-        chooseBt.setOnClickListener(v -> chooseBluetooth());
-        bt.addView(chooseBt);
-        Button testBt = button("Print a test label");
-        testBt.setOnClickListener(v -> testBluetooth());
-        bt.addView(testBt);
-        Button checkBt = button("Not printing? Run a printer check…");
-        checkBt.setOnClickListener(v -> {
+        btMain = Brand.primary(this, "");
+        btMain.setOnClickListener(v -> {
+            if (prefs.btReady()) printFrom(Prefs.BLUETOOTH);
+            else chooseBluetooth();
+        });
+        bt.addView(btMain, Brand.wide(this, 14));
+        Brand.Flow btLinks = Brand.links(this, bt);
+        btTest = Brand.link(this, "Print a test label");
+        btTest.setOnClickListener(v -> testBluetooth());
+        btLinks.addView(btTest);
+        btCheck = Brand.link(this, "Printer check");
+        btCheck.setOnClickListener(v -> {
             if (!prefs.btReady()) chooseBluetooth();
             else PrinterCheck.run(this);
         });
-        bt.addView(checkBt);
-        btStatus = text("", 15);
-        btStatus.setPadding(0, dp(4), 0, 0);
-        bt.addView(btStatus);
-        forgetBt = button("Stop using this printer");
-        forgetBt.setOnClickListener(v -> {
+        btLinks.addView(btCheck);
+        btChange = Brand.link(this, "Change printer");
+        btChange.setOnClickListener(v -> chooseBluetooth());
+        btLinks.addView(btChange);
+        btRemove = Brand.link(this, "Remove");
+        btRemove.setOnClickListener(v -> {
             prefs.forgetBluetooth();
             btStatus.setText("Removed. Its Share entry and Print-menu printer are gone.");
             refreshCards();
         });
-        bt.addView(forgetBt);
+        btLinks.addView(btRemove);
+        btStatus = Brand.text(this, "", 15, Brand.INK);
+        btStatus.setPadding(0, dp(6), 0, 0);
+        bt.addView(btStatus);
 
         // ---------------- PC card
-        LinearLayout pc = card(col);
-        pc.addView(heading("Through your Windows PC"));
-        pcState = text("", 15);
+        LinearLayout pc = Brand.card(this, col);
+        pcPill = Brand.titleRow(this, pc, R.drawable.ic_desktop, "Through your PC", true);
+        pcState = Brand.text(this, "", 15, Brand.INK_SOFT);
+        pcState.setPadding(0, dp(8), 0, 0);
         pc.addView(pcState);
-        pc.addView(text("Label printer plugged into a PC? Install the free Label Bridge for Windows, "
-                + "then pair this phone with it. Labels go over your home Wi-Fi.", 14));
-        Button download = button("Get the PC app…");
-        download.setOnClickListener(v -> open(PC_DOWNLOAD_URL));
-        pc.addView(download);
-        Button scan = button("Scan the PC's QR code");
-        scan.setOnClickListener(v -> scanQr());
-        pc.addView(scan);
-
-        pc.addView(text("No camera? Type the pairing code shown in the PC app's settings:", 13));
-        code = new EditText(this);
-        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        code.setHint("e.g. W6XQYM");
-        code.setText(prefs.code());
-        pc.addView(code);
-        Button find = button("Find my PC on this Wi-Fi");
-        find.setOnClickListener(v -> { save(); findPc(); });
-        pc.addView(find);
-
-        pc.addView(text("PC address (filled in automatically; type it only if Find doesn't work)", 13));
-        host = new EditText(this);
-        host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        host.setHint("e.g. 192.168.0.20");
-        host.setText(prefs.host());
-        pc.addView(host);
-        Button test = button("Save and test connection");
-        test.setOnClickListener(v -> saveAndTest());
-        pc.addView(test);
-        status = text("", 15);
-        status.setPadding(0, dp(4), 0, 0);
-        pc.addView(status);
-        forgetPc = button("Unpair this PC");
-        forgetPc.setOnClickListener(v -> {
+        pcMain = Brand.primary(this, "");
+        pcMain.setOnClickListener(v -> {
+            if (prefs.pcReady()) printFrom(Prefs.PC);
+            else scanQr();
+        });
+        pc.addView(pcMain, Brand.wide(this, 14));
+        getPcApp = Brand.secondary(this, "Get the free PC app");
+        getPcApp.setOnClickListener(v -> open(PC_DOWNLOAD_URL));
+        pc.addView(getPcApp, Brand.wide(this, 10));
+        Brand.Flow pcLinks = Brand.links(this, pc);
+        pcTest = Brand.link(this, "Test connection");
+        pcTest.setOnClickListener(v -> saveAndTest());
+        pcLinks.addView(pcTest);
+        pcMore = Brand.link(this, "");
+        pcMore.setOnClickListener(v -> pcManual.setVisibility(
+                pcManual.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        pcLinks.addView(pcMore);
+        pcRemove = Brand.link(this, "Unpair");
+        pcRemove.setOnClickListener(v -> {
             prefs.forgetPc();
             code.setText("");
             host.setText("");
             status.setText("Unpaired. Its Share entry and Print-menu printer are gone.");
             refreshCards();
         });
-        pc.addView(forgetPc);
+        pcLinks.addView(pcRemove);
 
-        // ---------------- how to print
-        LinearLayout how = card(col);
-        how.addView(heading("Printing labels"));
-        how.addView(text("In Vinted, Gmail, Files, Drive or any app, tap Share on a label PDF (or select several) "
-                + "and choose \"Label Bridge · Bluetooth\" or \"Label Bridge · PC\". "
-                + "You'll see an entry for each way you've set up.", 14));
-        Button pick = button("Choose PDFs to print…");
+        // Typed pairing, for phones without a camera or when the QR code won't scan. Folded away by default.
+        pcManual = new LinearLayout(this);
+        pcManual.setOrientation(LinearLayout.VERTICAL);
+        pcManual.setVisibility(View.GONE);
+        pc.addView(pcManual);
+        pcManual.addView(Brand.text(this, "Pairing code (in the PC app's settings)", 14, Brand.INK_SOFT));
+        code = new EditText(this);
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        code.setHint("W6XQYM");
+        code.setText(prefs.code());
+        pcManual.addView(code);
+        Button find = Brand.secondary(this, "Find my PC on this Wi-Fi");
+        find.setOnClickListener(v -> { save(); findPc(); });
+        pcManual.addView(find, Brand.wide(this, 4));
+        TextView hostLabel = Brand.text(this, "PC address (filled in for you; type it only if Find doesn't work)",
+                14, Brand.INK_SOFT);
+        hostLabel.setPadding(0, dp(12), 0, 0);
+        pcManual.addView(hostLabel);
+        host = new EditText(this);
+        host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        host.setHint("192.168.0.20");
+        host.setText(prefs.host());
+        pcManual.addView(host);
+        Button test = Brand.secondary(this, "Save and test");
+        test.setOnClickListener(v -> saveAndTest());
+        pcManual.addView(test, Brand.wide(this, 4));
+        status = Brand.text(this, "", 15, Brand.INK);
+        status.setPadding(0, dp(6), 0, 0);
+        pc.addView(status);
+
+        // ---------------- how to print from other apps
+        LinearLayout how = Brand.card(this, col);
+        Brand.titleRow(this, how, R.drawable.ic_print, "Printing from your apps", false);
+        TextView steps = Brand.text(this, "1.  Open the label PDF in Vinted, Gmail, Files or Drive.\n"
+                + "2.  Tap Share.\n"
+                + "3.  Choose \"Label Bridge · Bluetooth\" or \"Label Bridge · PC\".", 15, Brand.INK);
+        steps.setPadding(0, dp(8), 0, 0);
+        how.addView(steps);
+        how.addView(withTopPadding(Brand.text(this, "You'll see one entry for each way you've set up. "
+                + "Sharing several labels at once prints them all.", 14, Brand.INK_SOFT), 8));
+        Brand.Flow howLinks = Brand.links(this, how);
+        Button pick = Brand.link(this, "Choose PDFs to print");
         pick.setOnClickListener(v -> choosePdfs());
-        how.addView(pick);
-        how.addView(text("\nOr use the ⋮ → Print menu: turn Label Bridge on once in Android's printing settings, "
-                + "then pick the printer ending in \"(Label Bridge)\".", 14));
-        Button printSettings = button("Turn on in the Print menu…");
+        howLinks.addView(pick);
+        Button printSettings = Brand.link(this, "Add to the ⋮ Print menu");
         printSettings.setOnClickListener(v -> {
             try {
                 startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS));
@@ -154,12 +183,15 @@ public class MainActivity extends Activity {
                 note.setText("Open Settings and search for \"Printing\", then turn on Label Bridge.");
             }
         });
-        how.addView(printSettings);
+        howLinks.addView(printSettings);
 
-        privacy = button("Ad privacy choices");
+        privacy = Brand.link(this, "Ad privacy choices");
         privacy.setVisibility(View.GONE);
         privacy.setOnClickListener(v -> Ads.showPrivacyOptions(this));
-        col.addView(privacy);
+        LinearLayout.LayoutParams plp = Brand.wide(this, 8);
+        plp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
+        plp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        col.addView(privacy, plp);
 
         hideWhenEmpty(note);
         hideWhenEmpty(btStatus);
@@ -175,6 +207,7 @@ public class MainActivity extends Activity {
         FrameLayout adSlot = new FrameLayout(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Brand.PAGE);
         root.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(adSlot, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -203,7 +236,7 @@ public class MainActivity extends Activity {
             return;
         }
         // A link can come from any app or web page, so ask before sending labels somewhere new.
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+        new android.app.AlertDialog.Builder(this, Brand.DIALOG)
                 .setTitle("Pair with this PC?")
                 .setMessage("Labels you print will be sent to the Label Bridge PC at " + p.host
                         + ".\n\nOnly continue if you just scanned the code on your own PC's screen.")
@@ -262,19 +295,22 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(pad, pad, pad, pad);
-        col.addView(text("Label Bridge closed unexpectedly last time. Please share this report "
-                + "with the developer so it can be fixed.", 16));
-        Button share = button("Share the report…");
+        col.setBackgroundColor(Brand.PAGE);
+        col.addView(Brand.header(this, "Something went wrong"));
+        col.addView(withTopPadding(Brand.text(this, "Label Bridge closed unexpectedly last time. Share this report "
+                + "with the developer so it can be fixed.", 16, Brand.INK), 16));
+        Button share = Brand.primary(this, "Share the report");
         share.setOnClickListener(v -> startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, "Label Bridge crash report")
                         .putExtra(Intent.EXTRA_TEXT, report),
                 "Share the crash report")));
-        col.addView(share);
-        Button carryOn = button("Continue to the app");
+        col.addView(share, Brand.wide(this, 16));
+        Button carryOn = Brand.secondary(this, "Continue to the app");
         carryOn.setOnClickListener(v -> recreate());
-        col.addView(carryOn);
-        TextView body = text(report, 11);
+        col.addView(carryOn, Brand.wide(this, 10));
+        TextView body = Brand.text(this, report, 11, Brand.INK_SOFT);
+        body.setPadding(0, dp(16), 0, 0);
         body.setTextIsSelectable(true);
         body.setTypeface(android.graphics.Typeface.MONOSPACE);
         col.addView(body);
@@ -374,28 +410,48 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Bluetooth printer
 
-    /** Each card's one-line state, and the "stop using" buttons only when there's something to remove. */
+    /** Each card's status pill, one-line state, main button and extras, from what's set up. */
     private void refreshCards() {
-        if (prefs.btReady()) {
-            btState.setText("✓ Set up: " + prefs.btName());
-            forgetBt.setVisibility(View.VISIBLE);
-        } else {
-            btState.setText("Not set up");
-            forgetBt.setVisibility(View.GONE);
-        }
-        if (prefs.pcReady()) {
-            String where = prefs.host().isEmpty() ? "" : " (" + prefs.host() + ")";
+        boolean bt = prefs.btReady(), pc = prefs.pcReady();
+        intro.setText(bt || pc
+                ? "You're all set. Share a label PDF from Vinted to print it, or tap Print a label."
+                : "Let's get your first label printed. Choose how your printer connects:");
+
+        Brand.setPill(btPill, bt, "Ready", "Not set up");
+        btState.setText(bt ? prefs.btName() + " · prints straight from this phone"
+                : "Printer with Bluetooth, like the D450? Print straight from this phone, no PC needed. "
+                + "Pair it once in Android's Bluetooth settings, then choose it here.");
+        btMain.setText(bt ? "Print a label" : "Choose your printer");
+        btTest.setVisibility(bt ? View.VISIBLE : View.GONE);
+        btChange.setVisibility(bt ? View.VISIBLE : View.GONE);
+        btRemove.setVisibility(bt ? View.VISIBLE : View.GONE);
+        btCheck.setText(bt ? "Printer check" : "Not printing? Printer check");
+        btCheck.setVisibility(bt ? View.VISIBLE : View.GONE);
+
+        Brand.setPill(pcPill, pc, "Ready", "Not set up");
+        if (pc) {
             String printer = prefs.printerName();
-            pcState.setText("✓ Paired with your PC" + where
-                    + (printer.isEmpty() || printer.startsWith("none") ? "" : ", printing on " + printer));
-            forgetPc.setVisibility(View.VISIBLE);
+            pcState.setText("Paired with your PC" + (prefs.host().isEmpty() ? "" : " (" + prefs.host() + ")")
+                    + (printer.isEmpty() || printer.startsWith("none") ? "" : " · printing on " + printer));
         } else {
-            pcState.setText("Not set up");
-            forgetPc.setVisibility(View.GONE);
+            pcState.setText("Label printer plugged into a Windows PC? Install the free Label Bridge PC app, "
+                    + "then scan the code it shows. Labels go over your home Wi-Fi.");
         }
+        pcMain.setText(pc ? "Print a label" : "Scan the PC's QR code");
+        getPcApp.setVisibility(pc ? View.GONE : View.VISIBLE);
+        pcTest.setVisibility(pc ? View.VISIBLE : View.GONE);
+        pcRemove.setVisibility(pc ? View.VISIBLE : View.GONE);
+        pcMore.setText(pc ? "Pairing details" : "Type a code instead");
     }
 
-    /** "Choose PDFs to print…": ask which way first if both are set up. */
+    /** "Print a label" on a card: pick PDFs and print them that way. */
+    private void printFrom(String route) {
+        pickRoute = route;
+        if (Prefs.PC.equals(route)) save();
+        openPicker();
+    }
+
+    /** "Choose PDFs to print": ask which way first if both are set up. */
     private void choosePdfs() {
         boolean bt = prefs.btReady(), pc = prefs.pcReady();
         if (!bt && !pc) {
@@ -403,19 +459,15 @@ public class MainActivity extends Activity {
             return;
         }
         if (bt && pc) {
-            new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+            new android.app.AlertDialog.Builder(this, Brand.DIALOG)
                     .setTitle("Print how?")
-                    .setItems(new String[]{"Bluetooth: " + prefs.btName(), "Through your PC"}, (d, w) -> {
-                        pickRoute = w == 0 ? Prefs.BLUETOOTH : Prefs.PC;
-                        openPicker();
-                    })
+                    .setItems(new String[]{"Bluetooth: " + prefs.btName(), "Through your PC"},
+                            (d, w) -> printFrom(w == 0 ? Prefs.BLUETOOTH : Prefs.PC))
                     .setNegativeButton("Cancel", null)
                     .show();
             return;
         }
-        pickRoute = bt ? Prefs.BLUETOOTH : Prefs.PC;
-        if (pc) save();
-        openPicker();
+        printFrom(bt ? Prefs.BLUETOOTH : Prefs.PC);
     }
 
     private void openPicker() {
@@ -452,7 +504,7 @@ public class MainActivity extends Activity {
             names[i] = d.name + (d.address.equals(prefs.btAddress()) ? "  ✓" : "");
         }
         names[devices.size()] = "Not listed? Pair it in Bluetooth settings…";
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+        new android.app.AlertDialog.Builder(this, Brand.DIALOG)
                 .setTitle("Which is your label printer?")
                 .setItems(names, (dlg, which) -> {
                     if (which == devices.size()) { openBluetoothSettings(); return; }
@@ -463,7 +515,7 @@ public class MainActivity extends Activity {
                     new Thread(() -> {
                         PrintClient.Result r = new BluetoothPrinter(getApplicationContext()).ping();
                         runOnUiThread(() -> btStatus.setText((r.ok ? "✓ " : "✗ ") + r.detail
-                                + (r.ok ? " Share a label PDF to print it, or print a test label." : "")));
+                                + (r.ok ? " You're ready: share a label PDF to print it." : "")));
                     }, "bt-check").start();
                 })
                 .setNegativeButton("Cancel", null)
@@ -471,7 +523,7 @@ public class MainActivity extends Activity {
     }
 
     private void noPairedPrinter() {
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+        new android.app.AlertDialog.Builder(this, Brand.DIALOG)
                 .setTitle("Pair the printer first")
                 .setMessage("Turn the printer on, then open Bluetooth settings on this phone, tap \"Pair new device\" "
                         + "and choose the printer (a D450 shows up as \"D450BT…\"). Then come back and choose it here.")
@@ -509,13 +561,6 @@ public class MainActivity extends Activity {
                 + "You can allow it in Settings → Apps → Label Bridge → Permissions.");
     }
 
-    private TextView heading(String s) {
-        TextView t = text(s, 18);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setTextColor(0xFF202020);
-        return t;
-    }
-
     /** Status lines take no space until there's something to say. */
     private static void hideWhenEmpty(TextView v) {
         v.setVisibility(v.length() == 0 ? View.GONE : View.VISIBLE);
@@ -528,36 +573,9 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** A white rounded panel added to {@code parent}; returns its content column. */
-    private LinearLayout card(LinearLayout parent) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(14);
-        c.setPadding(p, p, p, p);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xFFFFFFFF);
-        bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1), 0xFFD0D0D0);
-        c.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(16);
-        parent.addView(c, lp);
-        return c;
-    }
-
-    private TextView text(String s, int sp) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+    private static TextView withTopPadding(TextView t, int dpTop) {
+        t.setPadding(0, Math.round(dpTop * t.getResources().getDisplayMetrics().density), 0, 0);
         return t;
-    }
-
-    private Button button(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        return b;
     }
 
     private int dp(int v) {

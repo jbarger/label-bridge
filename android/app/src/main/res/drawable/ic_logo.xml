@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Label Bridge logo (same artwork as docs/store/icon-512.png). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="@color/brand_orange"
+        android:pathData="M112,0 L400,0 Q512,0 512,112 L512,400 Q512,512 400,512 L112,512 Q0,512 0,400 L0,112 Q0,0 112,0 Z" />
+    <group>
+        <path android:fillColor="#FFFFFF" android:pathData="M140,72 L373,72 Q389,72 389,88 L389,424 Q389,440 373,440 L140,440 Q124,440 124,424 L124,88 Q124,72 140,72 Z" />
+        <path android:fillColor="#3C3C3C" android:pathData="M155,113 L297,113 L297,129 L155,129 Z M155,148 L247,148 L247,165 L155,165 Z M155,184 L267,184 L267,201 L155,201 Z" />
+        <path android:fillColor="#111111" android:pathData="M155,256 L171,256 L171,399 L155,399 Z M189,256 L199,256 L199,399 L189,399 Z M214,256 L219,256 L219,399 L214,399 Z M248,256 L253,256 L253,399 L248,399 Z M273,256 L283,256 L283,399 L273,399 Z M298,256 L314,256 L314,399 L298,399 Z M332,256 L337,256 L337,399 L332,399 Z" />
+    </group>
+</vector>
