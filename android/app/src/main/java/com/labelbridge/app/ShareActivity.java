@@ -55,7 +55,7 @@ public class ShareActivity extends Activity {
 
         final List<Uri> uris = collectUris(getIntent());
         if (uris.isEmpty()) {
-            done("No PDF was shared.", false);
+            done("No PDF was shared.", false, false);
             return;
         }
         final PrintClient client = new PrintClient(getApplicationContext());
@@ -81,9 +81,15 @@ public class ShareActivity extends Activity {
             final int good = ok;
             final PrintClient.Result help = stuck;
             ui.post(() -> {
-                done(good == uris.size()
+                boolean allGood = good == uris.size();
+                // After the 3rd, 15th and 40th good label, offer Play's review card instead of closing by itself.
+                boolean review = Reviews.recordPrinted(this, good) && allGood && help == null;
+                done(allGood
                         ? (uris.size() == 1 ? "Done! Your label's ready to stick on." : "Done! All " + good + " labels sent.")
-                        : (uris.size() - good) + " of " + uris.size() + " didn't print.", good == uris.size());
+                        : (uris.size() - good) + " of " + uris.size() + " didn't print.", allGood, !review);
+                if (review) ui.postDelayed(() -> {
+                    if (!isFinishing()) Reviews.ask(this, () -> ui.postDelayed(this::finish, 1500));
+                }, 1200);
                 if (help != null) StuckHelp.show(this, help, this::finish);
             });
         }, "send-labels").start();
@@ -162,14 +168,14 @@ public class ShareActivity extends Activity {
         ui.post(() -> log.append((log.length() == 0 ? "" : "\n") + line));
     }
 
-    private void done(String summary, boolean allGood) {
+    private void done(String summary, boolean allGood, boolean autoClose) {
         spinner.setVisibility(android.view.View.GONE);
         log.append((log.length() == 0 ? "" : "\n\n") + summary);
         if (allGood) title.setText("Printed");
         close.setEnabled(true);
         close.setAlpha(1f);
         setFinishOnTouchOutside(true);
-        if (allGood) ui.postDelayed(this::finish, 4000);
+        if (allGood && autoClose) ui.postDelayed(this::finish, 4000);
     }
 
     private int dp(int v) {

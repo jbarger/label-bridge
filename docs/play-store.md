@@ -66,8 +66,8 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
    [`jbarger/jbarger.github.io`](https://github.com/jbarger/jbarger.github.io), served at
    https://jbarger.github.io/app-ads.txt:
    `google.com, pub-2998407251577742, DIRECT, f08c47fec0942fa0`.
-   The Play listing's website is `https://jbarger.github.io` (its index page
-   forwards to this repo). (Done 2026-12-05.)
+   The Play listing's website is `https://jbarger.github.io/label-bridge/` (this repo's
+   docs/index.html); jbarger.github.io itself is a hub page listing the apps. (Done 2026-12-05.)
 5. **Link the AdMob app to the Play listing** once Label Bridge shows publicly on
    Play: AdMob → Apps → Label Bridge → App settings → Add app store details.
    AdMob then verifies app-ads.txt within about a day.
