@@ -24,7 +24,7 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
 
 **Category:** Business
 **Contact email:** beefburritosupreme@gmail.com (public on the listing; set with `publish.py details`)
-**Website:** https://github.com/jbarger/label-bridge
+**Website:** https://jbarger.github.io (forwards to the GitHub repo; needed for app-ads.txt)
 **Privacy policy URL:** https://jbarger.github.io/label-bridge/privacy
 
 ## App content answers
@@ -62,10 +62,16 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
 3. In AdMob, open **Privacy & messaging** and publish a **GDPR** message (and a
    US-states message). The app already shows it through the User Messaging Platform.
 4. **app-ads.txt:** AdMob checks `https://<your website's domain>/app-ads.txt`.
-   For a github.io site this must be at the domain root, so create a repo named
-   `jbarger.github.io` that contains `app-ads.txt` with the line AdMob gives you:
-   `google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0`.
-   Then set the Play listing's website to `https://jbarger.github.io`.
+   For a github.io site this must be at the domain root, so it lives in the repo
+   [`jbarger/jbarger.github.io`](https://github.com/jbarger/jbarger.github.io), served at
+   https://jbarger.github.io/app-ads.txt:
+   `google.com, pub-2998407251577742, DIRECT, f08c47fec0942fa0`.
+   The Play listing's website is `https://jbarger.github.io` (its index page
+   forwards to this repo). (Done 2026-12-05.)
+5. **Link the AdMob app to the Play listing** once Label Bridge shows publicly on
+   Play: AdMob → Apps → Label Bridge → App settings → Add app store details.
+   AdMob then verifies app-ads.txt within about a day.
+6. **Payments:** add address, tax info and a payment method in AdMob → Payments.
 
 ## Publishing from the command line
 `android/publish.py` talks to the Google Play Developer API, so a new release
