@@ -23,6 +23,8 @@ import java.util.List;
 public class ShareActivity extends Activity {
     /** Which way to print when the app itself starts this screen ("Choose PDFs to print…"). */
     static final String EXTRA_ROUTE = "route";
+    /** Print a label from History again (its id) instead of shared files. */
+    static final String EXTRA_REPRINT = "reprint";
 
     private TextView log, title;
     private ProgressBar spinner;
@@ -53,7 +55,14 @@ public class ShareActivity extends Activity {
             return;
         }
 
-        final List<Uri> uris = collectUris(getIntent());
+        final String reprint = getIntent().getStringExtra(EXTRA_REPRINT);
+        final History.Entry again = reprint == null ? null : History.find(this, reprint);
+        if (reprint != null && again == null) {
+            done("That label is no longer in your recent labels.", false, false);
+            return;
+        }
+        final List<Uri> uris = again != null ? java.util.Collections.singletonList(again.uri(this))
+                : collectUris(getIntent());
         if (uris.isEmpty()) {
             done("No PDF was shared.", false, false);
             return;
@@ -65,10 +74,13 @@ public class ShareActivity extends Activity {
             PrintClient.Result stuck = null;
             for (int i = 0; i < uris.size(); i++) {
                 Uri u = uris.get(i);
-                String name = client.displayName(u);
+                String name = again != null ? again.name : client.displayName(u);
                 String prefix = uris.size() > 1 ? (i + 1) + "/" + uris.size() + "  " : "";
                 append(prefix + name + " …");
-                PrintClient.Result r = Printing.print(app, route, u);
+                PrintClient.Result r = again != null ? reprint(app, route, again) : Printing.print(app, route, u);
+                // Keep a copy for "Reprint", even if it failed (that's when you'll want it again).
+                if (again != null) History.touch(app, again.id, route);
+                else History.add(app, u, name, route);  // skipped quietly if the file can't be read
                 if (r.ok) ok++;
                 if (r.fixable && stuck == null) stuck = r;
                 String mark = "printed".equals(r.status) ? "✓ printed"
@@ -93,6 +105,17 @@ public class ShareActivity extends Activity {
                 if (help != null) StuckHelp.show(this, help, this::finish);
             });
         }, "send-labels").start();
+    }
+
+    /** A kept copy, sent with its original file name (the PC saves labels under that name). */
+    private static PrintClient.Result reprint(android.content.Context c, String route, History.Entry e) {
+        byte[] pdf;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(e.file(c))) {
+            pdf = PrintClient.readFully(in);
+        } catch (java.io.IOException x) {
+            return new PrintClient.Result(false, "error", "couldn't open the saved copy: " + x.getMessage());
+        }
+        return Printing.print(c, route, pdf, e.name);
     }
 
     static List<Uri> collectUris(Intent in) {

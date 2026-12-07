@@ -34,7 +34,9 @@ public class MainActivity extends Activity {
     private EditText code, host;
     private TextView intro, status, note, btStatus, btState, pcState, btPill, pcPill;
     private Button btMain, pcMain, getPcApp, btTest, btCheck, btChange, btRemove, pcTest, pcMore, pcRemove;
-    private LinearLayout pcManual;
+    private LinearLayout pcManual, recent;
+    private TextView lastLabel;
+    private Button reprint, allRecent;
     private String pickRoute = Prefs.PC;
     private Button privacy;
 
@@ -61,6 +63,25 @@ public class MainActivity extends Activity {
         note = Brand.bold(Brand.text(this, "", 15, Brand.ORANGE_TEXT));
         note.setPadding(0, dp(8), 0, 0);
         col.addView(note);
+
+        // ---------------- reprint (hidden until something has been printed)
+        recent = Brand.card(this, col);
+        Brand.titleRow(this, recent, R.drawable.ic_history, "Last label", false);
+        lastLabel = Brand.text(this, "", 15, Brand.INK_SOFT);
+        lastLabel.setPadding(0, dp(8), 0, 0);
+        lastLabel.setSingleLine(true);
+        lastLabel.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        recent.addView(lastLabel);
+        reprint = Brand.primary(this, "Reprint last label");
+        reprint.setOnClickListener(v -> {
+            java.util.List<History.Entry> h = History.list(this);
+            if (!h.isEmpty()) reprint(h.get(0));
+        });
+        recent.addView(reprint, Brand.wide(this, 14));
+        Brand.Flow recentLinks = Brand.links(this, recent);
+        allRecent = Brand.link(this, "Recent labels");
+        allRecent.setOnClickListener(v -> showRecent());
+        recentLinks.addView(allRecent);
 
         // ---------------- Bluetooth card
         LinearLayout bt = Brand.card(this, col);
@@ -216,6 +237,7 @@ public class MainActivity extends Activity {
 
         adSlot.post(() -> Ads.gatherConsentThenShow(this, adSlot,
                 () -> privacy.setVisibility(Ads.privacyOptionsRequired(this) ? View.VISIBLE : View.GONE)));
+        refreshRecent();
         if (saved == null) handleLink(getIntent());
         Updates.check(this);
     }
@@ -276,6 +298,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (prefs != null) refreshRecent();  // a label may have been printed since
         if (prefs == null || !prefs.pcReady() || prefs.host().isEmpty()) return;  // crash screen / not set up
         new Thread(() -> {
             PrintClient.Result r = new PrintClient(getApplicationContext()).ping();
@@ -442,6 +465,55 @@ public class MainActivity extends Activity {
         pcTest.setVisibility(pc ? View.VISIBLE : View.GONE);
         pcRemove.setVisibility(pc ? View.VISIBLE : View.GONE);
         pcMore.setText(pc ? "Pairing details" : "Type a code instead");
+    }
+
+    // ------------------------------------------------------------------ recent labels
+
+    /** The Last label card: shown once something's been printed and a way to print is set up. */
+    private void refreshRecent() {
+        java.util.List<History.Entry> h = History.list(this);
+        boolean show = !h.isEmpty() && (prefs.btReady() || prefs.pcReady());
+        recent.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        History.Entry last = h.get(0);
+        lastLabel.setText(last.name + "  ·  " + History.when(this, last.time));
+        allRecent.setText(h.size() > 1 ? "All recent labels (" + h.size() + ")" : "Recent labels");
+    }
+
+    /** Print it again the way it went last time, or the other way if that's no longer set up. */
+    private void reprint(History.Entry e) {
+        String route = prefs.ready(e.route) ? e.route
+                : prefs.btReady() ? Prefs.BLUETOOTH : prefs.pcReady() ? Prefs.PC : null;
+        if (route == null) {
+            note.setText("Set up a Bluetooth printer or your PC first (below).");
+            return;
+        }
+        startActivity(new Intent(this, ShareActivity.class)
+                .putExtra(ShareActivity.EXTRA_ROUTE, route)
+                .putExtra(ShareActivity.EXTRA_REPRINT, e.id));
+    }
+
+    private void showRecent() {
+        java.util.List<History.Entry> h = History.list(this);
+        if (h.isEmpty()) { refreshRecent(); return; }
+        String[] rows = new String[h.size()];
+        for (int i = 0; i < h.size(); i++) {
+            History.Entry e = h.get(i);
+            rows[i] = e.name + "\n" + History.when(this, e.time) + " · "
+                    + (Prefs.BLUETOOTH.equals(e.route) ? "Bluetooth" : "PC");
+        }
+        new android.app.AlertDialog.Builder(this, Brand.DIALOG)
+                .setTitle("Tap a label to print it again")
+                .setItems(rows, (d, w) -> reprint(h.get(w)))
+                .setNeutralButton("Clear list", (d, w) -> new android.app.AlertDialog.Builder(this, Brand.DIALOG)
+                        .setTitle("Clear recent labels?")
+                        .setMessage("The copies kept on this phone for reprinting are deleted. "
+                                + "Labels you've already printed aren't affected.")
+                        .setPositiveButton("Clear", (d2, w2) -> { History.clear(this); refreshRecent(); })
+                        .setNegativeButton("Cancel", null)
+                        .show())
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     /** "Print a label" on a card: pick PDFs and print them that way. */

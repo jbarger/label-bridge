@@ -55,7 +55,9 @@ public class LabelPrintService extends PrintService {
             try (ParcelFileDescriptor fd = pfd;
                  FileInputStream in = new FileInputStream(fd.getFileDescriptor())) {
                 byte[] pdf = PrintClient.readFully(in);
-                r = Printing.print(getApplicationContext(), route, pdf, name.toLowerCase().endsWith(".pdf") ? name : name + ".pdf");
+                String file = name.toLowerCase().endsWith(".pdf") ? name : name + ".pdf";
+                r = Printing.print(getApplicationContext(), route, pdf, file);
+                History.add(getApplicationContext(), pdf, file, route);
             } catch (Exception e) {
                 r = new PrintClient.Result(false, "error", "couldn't read the print job: " + e.getMessage());
             }

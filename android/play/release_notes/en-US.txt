@@ -1,3 +1,3 @@
-• A fresh new look: clearer cards that show what's set up and what to tap next
-• One-tap "Print a label" for Bluetooth and PC printing
-• New app icon, and a tidier printing popup
+• Reprint: label jammed or came out crooked? Tap "Reprint last label" on the home screen
+• Recent labels: your last 10 labels, ready to print again with one tap
+• Copies stay on your phone only and can be cleared any time

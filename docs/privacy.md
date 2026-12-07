@@ -4,7 +4,7 @@ title: Label Bridge privacy policy
 
 # Label Bridge privacy policy
 
-*Last updated: December 5, 2026*
+*Last updated: December 6, 2026*
 
 Label Bridge is made up of an Android app and a Windows program. Together they let
 you print shipping labels from your phone on a label printer connected to your own PC,
@@ -21,6 +21,11 @@ or straight to a label printer paired with your phone over Bluetooth.
   doesn't scan for or track other devices.
 - The Windows program saves the PDFs and preview images only on your PC, in
   `Documents\Label Bridge`. You can delete them at any time.
+- So you can print a label again (after a jam, say), the app keeps a copy of the
+  **last 10 labels** you printed in its private storage on your phone. Copies older
+  than 30 days are deleted automatically, they are left out of Android backups, and
+  **Recent labels → Clear list** deletes them at any time. Uninstalling the app
+  deletes them too.
 - The app stores your PC's local network address, the pairing code and key, the
   PC's certificate fingerprint, the printer's name and the chosen Bluetooth
   printer's name and address on your phone so it can

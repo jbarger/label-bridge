@@ -29,8 +29,8 @@ android {
         applicationId 'com.labelbridge.app'
         minSdk 24
         targetSdk 36
-        versionCode 11
-        versionName '2.4.1'
+        versionCode 12
+        versionName '2.5.0'
         manifestPlaceholders = [admobAppId: testAppId]
         buildConfigField 'String', 'BANNER_ID', "\"${testBannerId}\""
     }
