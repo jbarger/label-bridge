@@ -26,6 +26,14 @@ or straight to a label printer paired with your phone over Bluetooth.
   than 30 days are deleted automatically, they are left out of Android backups, and
   **Recent labels → Clear list** deletes them at any time. Uninstalling the app
   deletes them too.
+- **Shipments** (off unless you turn it on)**:** to show your list of shipments, the app reads each label **on your
+  phone** (using Google's on-device ML Kit, so the label isn't uploaded anywhere):
+  the marketplace, order number, the buyer's name and username, their city and state,
+  and the tracking number. It keeps that summary, plus any note and "dropped off" status
+  you add, in its private storage on your phone, left out of Android backups. It does
+  not keep the buyer's street address once the label copy is deleted. You can delete
+  one shipment or all of them on the Shipments screen, and uninstalling the app deletes
+  them. **Export spreadsheet** saves a CSV file only where you choose.
 - The app stores your PC's local network address, the pairing code and key, the
   PC's certificate fingerprint, the printer's name and the chosen Bluetooth
   printer's name and address on your phone so it can

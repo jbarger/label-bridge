@@ -78,6 +78,15 @@ final class Prefs {
         ShareTargets.sync(app);
     }
 
+    // ---------------------------------------------------------------- app settings
+    private SharedPreferences settings() { return app.getSharedPreferences("settings", Context.MODE_PRIVATE); }
+
+    /** Shipments is opt-in: labels are only read and kept as shipments once it's turned on. */
+    boolean shipmentsOn() { return settings().getBoolean("shipments", false); }
+    void setShipmentsOn(boolean on) { settings().edit().putBoolean("shipments", on).putBoolean("invite_done", true).commit(); }
+    boolean shipmentsInviteDone() { return settings().getBoolean("invite_done", false); }
+    void dismissShipmentsInvite() { settings().edit().putBoolean("invite_done", true).apply(); }
+
     /** Has the long key and pinned certificate (paired the 2.2 way). */
     boolean hasKey() { return !key().isEmpty() && !fingerprint().isEmpty(); }
 

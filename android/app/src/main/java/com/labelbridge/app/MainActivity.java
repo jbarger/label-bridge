@@ -2,6 +2,7 @@ package com.labelbridge.app;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -9,6 +10,7 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
@@ -34,11 +36,19 @@ public class MainActivity extends Activity {
     private EditText code, host;
     private TextView intro, status, note, btStatus, btState, pcState, btPill, pcPill;
     private Button btMain, pcMain, getPcApp, btTest, btCheck, btChange, btRemove, pcTest, pcMore, pcRemove;
-    private LinearLayout pcManual, recent;
-    private TextView lastLabel;
-    private Button reprint, allRecent;
+    private LinearLayout pcManual, recent, invite, btCard, pcCard, setupHolder, printerHolder;
+    private TextView lastLabel, printWhere, title;
+    private Button reprint, allRecent, printNow;
     private String pickRoute = Prefs.PC;
     private Button privacy;
+
+    // Pages: the two tabs, and Settings (behind the gear).
+    private static final int PRINT = 0, SHIPMENTS = 1, SETTINGS = 2;
+    private int page = PRINT;
+    private View printPage, shipPage, settingsPage, tabs, gear, back, logo;
+    private TextView tabPrint, tabShip;
+    private ShipmentsPanel shipments;
+    private android.widget.Switch shipSwitch;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -50,19 +60,79 @@ public class MainActivity extends Activity {
         }
         prefs = new Prefs(this);
         setTitle("Label Bridge");
-
         int pad = dp(16);
+
+        // ---------------- top bar: logo and name (or ‹ Settings), gear on the right
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.setPadding(pad, dp(14), dp(4), dp(6));
+        android.widget.ImageView logoView = new android.widget.ImageView(this);
+        logoView.setImageResource(R.drawable.ic_logo);
+        logoView.setContentDescription("Label Bridge");
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        llp.rightMargin = dp(12);
+        bar.addView(logoView, llp);
+        logo = logoView;
+        Button backButton = Brand.link(this, "‹");
+        backButton.setTextSize(28);
+        backButton.setContentDescription("Back");
+        backButton.setOnClickListener(v -> showPage(PRINT));
+        bar.addView(backButton);
+        back = backButton;
+        title = Brand.bold(Brand.text(this, "Label Bridge", 22, Brand.INK));
+        bar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.ImageButton gearButton = new android.widget.ImageButton(this);
+        gearButton.setImageResource(R.drawable.ic_settings);
+        gearButton.setContentDescription("Settings");
+        android.util.TypedValue tv = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
+        gearButton.setBackgroundResource(tv.resourceId);
+        gearButton.setPadding(dp(12), dp(12), dp(12), dp(12));
+        gearButton.setOnClickListener(v -> showPage(SETTINGS));
+        bar.addView(gearButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        gear = gearButton;
+
+        // ---------------- tabs (only when Shipments is turned on)
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabRow.setPadding(dp(4), dp(4), dp(4), dp(4));
+        tabRow.setBackground(roundRect(Brand.IDLE_BG, 12));
+        tabPrint = tab("Print", R.drawable.ic_print);
+        ((View) tabPrint.getParent()).setOnClickListener(v -> showPage(PRINT));
+        tabShip = tab("Shipments", R.drawable.ic_package);
+        ((View) tabShip.getParent()).setOnClickListener(v -> showPage(SHIPMENTS));
+        tabRow.addView((View) tabPrint.getParent(), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        tabRow.addView((View) tabShip.getParent(), new LinearLayout.LayoutParams(0, dp(44), 1f));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.setMargins(pad, dp(4), pad, 0);
+        tabs = tabRow;
+
+        // ================================================================ Print page
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(pad, dp(20), pad, dp(24));
+        col.setPadding(pad, dp(6), pad, dp(24));
 
-        col.addView(Brand.header(this, "Shipping labels, printed in a tap"));
         intro = Brand.text(this, "", 16, Brand.INK);
-        intro.setPadding(0, dp(18), 0, 0);
+        intro.setPadding(0, dp(8), 0, 0);
         col.addView(intro);
         note = Brand.bold(Brand.text(this, "", 15, Brand.ORANGE_TEXT));
         note.setPadding(0, dp(8), 0, 0);
         col.addView(note);
+
+        printNow = Brand.primary(this, "Print a label");
+        printNow.setOnClickListener(v -> choosePdfs());
+        col.addView(printNow, Brand.wide(this, 16));
+        printWhere = Brand.text(this, "", 14, Brand.INK_SOFT);
+        printWhere.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        printWhere.setPadding(0, dp(6), 0, 0);
+        col.addView(printWhere);
+
+        // Printer cards live here until a printer is set up, then in Settings.
+        setupHolder = new LinearLayout(this);
+        setupHolder.setOrientation(LinearLayout.VERTICAL);
+        col.addView(setupHolder);
 
         // ---------------- reprint (hidden until something has been printed)
         recent = Brand.card(this, col);
@@ -72,19 +142,38 @@ public class MainActivity extends Activity {
         lastLabel.setSingleLine(true);
         lastLabel.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         recent.addView(lastLabel);
-        reprint = Brand.primary(this, "Reprint last label");
+        reprint = Brand.secondary(this, "Reprint last label");
         reprint.setOnClickListener(v -> {
-            java.util.List<History.Entry> h = History.list(this);
+            java.util.List<History.Entry> h = History.printed(this);
             if (!h.isEmpty()) reprint(h.get(0));
         });
-        recent.addView(reprint, Brand.wide(this, 14));
+        recent.addView(reprint, Brand.wide(this, 12));
         Brand.Flow recentLinks = Brand.links(this, recent);
         allRecent = Brand.link(this, "Recent labels");
         allRecent.setOnClickListener(v -> showRecent());
         recentLinks.addView(allRecent);
 
-        // ---------------- Bluetooth card
+        // ---------------- one-time invitation to turn on Shipments
+        invite = Brand.card(this, col);
+        Brand.titleRow(this, invite, R.drawable.ic_package, "New: Shipments", false);
+        invite.addView(withTopPadding(Brand.text(this, "Keep track of your packages: the buyer, city and tracking "
+                + "number from every label you print, and tick them off as you drop them off. Read on this "
+                + "phone, never uploaded.", 15, Brand.INK), 8));
+        Button turnOn = Brand.primary(this, "Turn on Shipments");
+        turnOn.setOnClickListener(v -> setShipments(true));
+        invite.addView(turnOn, Brand.wide(this, 14));
+        Brand.Flow inviteLinks = Brand.links(this, invite);
+        Button noThanks = Brand.link(this, "No thanks");
+        noThanks.setOnClickListener(v -> {
+            prefs.dismissShipmentsInvite();
+            refreshRecent();
+            note.setText("You can turn on Shipments any time in Settings (⚙).");
+        });
+        inviteLinks.addView(noThanks);
+
+        // ---------------- Bluetooth card (built here, placed by placePrinters)
         LinearLayout bt = Brand.card(this, col);
+        btCard = bt;
         btPill = Brand.titleRow(this, bt, R.drawable.ic_bluetooth, "Bluetooth printer", true);
         btState = Brand.text(this, "", 15, Brand.INK_SOFT);
         btState.setPadding(0, dp(8), 0, 0);
@@ -121,6 +210,7 @@ public class MainActivity extends Activity {
 
         // ---------------- PC card
         LinearLayout pc = Brand.card(this, col);
+        pcCard = pc;
         pcPill = Brand.titleRow(this, pc, R.drawable.ic_desktop, "Through your PC", true);
         pcState = Brand.text(this, "", 15, Brand.INK_SOFT);
         pcState.setPadding(0, dp(8), 0, 0);
@@ -193,9 +283,6 @@ public class MainActivity extends Activity {
         how.addView(withTopPadding(Brand.text(this, "You'll see one entry for each way you've set up. "
                 + "Sharing several labels at once prints them all.", 14, Brand.INK_SOFT), 8));
         Brand.Flow howLinks = Brand.links(this, how);
-        Button pick = Brand.link(this, "Choose PDFs to print");
-        pick.setOnClickListener(v -> choosePdfs());
-        howLinks.addView(pick);
         Button printSettings = Brand.link(this, "Add to the ⋮ Print menu");
         printSettings.setOnClickListener(v -> {
             try {
@@ -206,13 +293,59 @@ public class MainActivity extends Activity {
         });
         howLinks.addView(printSettings);
 
+        // ================================================================ Settings page
+        LinearLayout set = new LinearLayout(this);
+        set.setOrientation(LinearLayout.VERTICAL);
+        set.setPadding(pad, dp(6), pad, dp(24));
+        set.addView(Brand.bold(Brand.text(this, "Printers", 15, Brand.INK_SOFT)));
+        printerHolder = new LinearLayout(this);
+        printerHolder.setOrientation(LinearLayout.VERTICAL);
+        set.addView(printerHolder);
+
+        TextView featuresLabel = Brand.bold(Brand.text(this, "Features", 15, Brand.INK_SOFT));
+        featuresLabel.setPadding(0, dp(22), 0, 0);
+        set.addView(featuresLabel);
+        LinearLayout shipSet = Brand.card(this, set);
+        LinearLayout switchRow = new LinearLayout(this);
+        switchRow.setOrientation(LinearLayout.HORIZONTAL);
+        switchRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.ImageView shipIcon = new android.widget.ImageView(this);
+        shipIcon.setImageResource(R.drawable.ic_package);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(24), dp(24));
+        ilp.rightMargin = dp(8);
+        switchRow.addView(shipIcon, ilp);
+        switchRow.addView(Brand.bold(Brand.text(this, "Shipments", 18, Brand.INK)),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        shipSwitch = new android.widget.Switch(this);
+        shipSwitch.setContentDescription("Shipments");
+        switchRow.addView(shipSwitch);
+        shipSet.addView(switchRow);
+        shipSet.addView(withTopPadding(Brand.text(this, "A list of every label you print with the buyer, city and "
+                + "tracking number, so you can tick packages off as you drop them off and track them. "
+                + "Labels are read on this phone and never uploaded.", 14, Brand.INK_SOFT), 8));
+        shipSwitch.setOnClickListener(v -> setShipments(shipSwitch.isChecked()));
+
+        TextView moreLabel = Brand.bold(Brand.text(this, "More", 15, Brand.INK_SOFT));
+        moreLabel.setPadding(0, dp(22), 0, 0);
+        set.addView(moreLabel);
+        LinearLayout other = Brand.card(this, set);
+        Brand.Flow otherLinks = Brand.links(this, other);
+        Button clearRecent = Brand.link(this, "Clear recent labels");
+        clearRecent.setOnClickListener(v -> confirmClearRecent());
+        otherLinks.addView(clearRecent);
+        Button policy = Brand.link(this, "Privacy policy");
+        policy.setOnClickListener(v -> Web.open(this, "https://jbarger.github.io/label-bridge/privacy"));
+        otherLinks.addView(policy);
+        Button pcApp = Brand.link(this, "Get the free PC app");
+        pcApp.setOnClickListener(v -> open(PC_DOWNLOAD_URL));
+        otherLinks.addView(pcApp);
         privacy = Brand.link(this, "Ad privacy choices");
         privacy.setVisibility(View.GONE);
         privacy.setOnClickListener(v -> Ads.showPrivacyOptions(this));
-        LinearLayout.LayoutParams plp = Brand.wide(this, 8);
-        plp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
-        plp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        col.addView(privacy, plp);
+        otherLinks.addView(privacy);
+        String version = "";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
+        other.addView(withTopPadding(Brand.text(this, "Label Bridge " + version, 13, Brand.INK_SOFT), 6));
 
         hideWhenEmpty(note);
         hideWhenEmpty(btStatus);
@@ -221,15 +354,30 @@ public class MainActivity extends Activity {
         String msg = getIntent().getStringExtra(EXTRA_MESSAGE);
         if (msg != null) note.setText(msg);
 
-        ScrollView sv = new ScrollView(this);
-        sv.addView(col);
+        // ================================================================ put it together
+        ScrollView printScroll = new ScrollView(this);
+        printScroll.addView(col);
+        printPage = printScroll;
+        shipments = new ShipmentsPanel(this);
+        ScrollView shipScroll = new ScrollView(this);
+        shipScroll.addView(shipments.view());
+        shipPage = shipScroll;
+        ScrollView setScroll = new ScrollView(this);
+        setScroll.addView(set);
+        settingsPage = setScroll;
+        FrameLayout pages = new FrameLayout(this);
+        pages.addView(printPage);
+        pages.addView(shipPage);
+        pages.addView(settingsPage);
 
         // Banner sits below the scrolling content, never on top of the buttons.
         FrameLayout adSlot = new FrameLayout(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Brand.PAGE);
-        root.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(bar);
+        root.addView(tabs, tlp);
+        root.addView(pages, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(adSlot, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         applySystemBarInsets(root);
@@ -237,9 +385,149 @@ public class MainActivity extends Activity {
 
         adSlot.post(() -> Ads.gatherConsentThenShow(this, adSlot,
                 () -> privacy.setVisibility(Ads.privacyOptionsRequired(this) ? View.VISIBLE : View.GONE)));
+        placePrinters();
         refreshRecent();
+        showPage(PRINT);
         if (saved == null) handleLink(getIntent());
         Updates.check(this);
+    }
+
+    // ------------------------------------------------------------------ pages and tabs
+
+    /** A tab: icon and label centred together in a box (the box takes the taps and the highlight). */
+    private TextView tab(String label, int icon) {
+        TextView t = Brand.bold(Brand.text(this, label, 15, Brand.INK_SOFT));
+        android.graphics.drawable.Drawable d = getDrawable(icon);
+        if (d != null) {
+            d.setBounds(0, 0, dp(20), dp(20));
+            t.setCompoundDrawables(d, null, null, null);
+            t.setCompoundDrawablePadding(dp(8));
+        }
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        FrameLayout box = new FrameLayout(this);
+        box.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER));
+        box.setClickable(true);
+        box.setFocusable(true);
+        box.setContentDescription(label);
+        return t;
+    }
+
+    private android.graphics.drawable.GradientDrawable roundRect(int color, int radiusDp) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private void showPage(int p) {
+        if (p == SHIPMENTS && !prefs.shipmentsOn()) p = PRINT;
+        if (page == SHIPMENTS && p != SHIPMENTS) shipments.hide();
+        page = p;
+        printPage.setVisibility(p == PRINT ? View.VISIBLE : View.GONE);
+        shipPage.setVisibility(p == SHIPMENTS ? View.VISIBLE : View.GONE);
+        settingsPage.setVisibility(p == SETTINGS ? View.VISIBLE : View.GONE);
+        boolean settings = p == SETTINGS;
+        tabs.setVisibility(!settings && prefs.shipmentsOn() ? View.VISIBLE : View.GONE);
+        gear.setVisibility(settings ? View.GONE : View.VISIBLE);
+        back.setVisibility(settings ? View.VISIBLE : View.GONE);
+        logo.setVisibility(settings ? View.GONE : View.VISIBLE);
+        title.setText(settings ? "Settings" : "Label Bridge");
+        styleTab(tabPrint, p == PRINT);
+        styleTab(tabShip, p == SHIPMENTS);
+        if (p == SHIPMENTS) shipments.show();
+        if (p == SETTINGS) shipSwitch.setChecked(prefs.shipmentsOn());
+        if (p != SETTINGS) placePrinters();
+        if (p == PRINT) refreshRecent();
+        updateBack();
+    }
+
+    /** Back from Settings or Shipments returns to Print; on Print, Back leaves the app as usual. */
+    private Object backToPrint;
+
+    private void updateBack() {
+        if (Build.VERSION.SDK_INT < 33) return;  // older Android calls onBackPressed instead
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (page != PRINT && backToPrint == null) {
+            android.window.OnBackInvokedCallback cb = () -> showPage(PRINT);
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+            backToPrint = cb;
+        } else if (page == PRINT && backToPrint != null) {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backToPrint);
+            backToPrint = null;
+        }
+    }
+
+    private void styleTab(TextView t, boolean on) {
+        t.setTextColor(on ? Brand.ORANGE_TEXT : Brand.INK_SOFT);
+        ((View) t.getParent()).setBackground(on ? roundRect(0xFFFFFFFF, 10) : null);
+    }
+
+    /** Until a printer is set up, its cards are the first thing on the Print page; after that, in Settings. */
+    private void placePrinters() {
+        boolean any = prefs.btReady() || prefs.pcReady();
+        LinearLayout target = any ? printerHolder : setupHolder;
+        for (View card : new View[]{btCard, pcCard}) {
+            if (card.getParent() == target) continue;
+            ViewGroup from = (ViewGroup) card.getParent();
+            ViewGroup.LayoutParams lp = card.getLayoutParams();
+            if (from != null) from.removeView(card);
+            target.addView(card, lp);
+        }
+    }
+
+    /** Settings switch or the invitation card. Turning off deletes the saved shipments (after asking). */
+    private void setShipments(boolean on) {
+        if (on) {
+            prefs.setShipmentsOn(true);
+            Context app = getApplicationContext();
+            new Thread(() -> {
+                Shipments.importHistory(app);  // labels from the last 30 days, so the list isn't empty
+                runOnUiThread(() -> { if (page == SHIPMENTS) shipments.show(); });
+            }, "import-history").start();
+            showPage(SHIPMENTS);
+            return;
+        }
+        int n = Shipments.all(this).size();
+        if (n == 0) {
+            prefs.setShipmentsOn(false);
+            showPage(page);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this, Brand.DIALOG)
+                .setTitle("Turn off Shipments?")
+                .setMessage("Your " + n + (n == 1 ? " shipment" : " shipments")
+                        + " (names, cities, tracking numbers, notes) will be deleted from this phone.")
+                .setPositiveButton("Turn off", (d, w) -> {
+                    Shipments.deleteAll(this);
+                    prefs.setShipmentsOn(false);
+                    showPage(page);
+                })
+                .setNegativeButton("Keep it on", (d, w) -> shipSwitch.setChecked(true))
+                .setOnCancelListener(d -> shipSwitch.setChecked(true))
+                .show();
+    }
+
+    private void confirmClearRecent() {
+        new android.app.AlertDialog.Builder(this, Brand.DIALOG)
+                .setTitle("Clear recent labels?")
+                .setMessage("The copies kept on this phone for reprinting are deleted. "
+                        + "Labels you've already printed aren't affected.")
+                .setPositiveButton("Clear", (d2, w2) -> { History.clear(this); refreshRecent(); })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (prefs != null && page != PRINT) showPage(PRINT);
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (shipments != null) shipments.hide();
     }
 
     /** The phone's camera app opened a pairing link (labelbridge://pair?...). */
@@ -257,6 +545,7 @@ public class MainActivity extends Activity {
             status.setText("✗ That link isn't a Label Bridge pairing code.");
             return;
         }
+        if (prefs.btReady() || prefs.pcReady()) showPage(SETTINGS);
         // A link can come from any app or web page, so ask before sending labels somewhere new.
         new android.app.AlertDialog.Builder(this, Brand.DIALOG)
                 .setTitle("Pair with this PC?")
@@ -298,7 +587,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (prefs != null) refreshRecent();  // a label may have been printed since
+        if (prefs != null) {  // a label may have been printed since
+            refreshCards();
+            if (page == SHIPMENTS) shipments.show();
+            else if (page == PRINT) { placePrinters(); refreshRecent(); }
+        }
         if (prefs == null || !prefs.pcReady() || prefs.host().isEmpty()) return;  // crash screen / not set up
         new Thread(() -> {
             PrintClient.Result r = new PrintClient(getApplicationContext()).ping();
@@ -344,7 +637,7 @@ public class MainActivity extends Activity {
     }
 
     /** Android 15+ draws apps edge to edge; keep content clear of the status and navigation bars. */
-    private static void applySystemBarInsets(View root) {
+    static void applySystemBarInsets(View root) {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -414,6 +707,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (shipments != null && shipments.onActivityResult(req, res, data)) return;
         if (req != PICK_PDFS || res != RESULT_OK || data == null) return;
         ArrayList<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) {
@@ -437,14 +731,15 @@ public class MainActivity extends Activity {
     private void refreshCards() {
         boolean bt = prefs.btReady(), pc = prefs.pcReady();
         intro.setText(bt || pc
-                ? "You're all set. Share a label PDF from Vinted to print it, or tap Print a label."
+                ? "Share a label PDF from Vinted (or any app) to print it, or tap Print a label."
                 : "Let's get your first label printed. Choose how your printer connects:");
 
         Brand.setPill(btPill, bt, "Ready", "Not set up");
         btState.setText(bt ? prefs.btName() + " · prints straight from this phone"
                 : "Printer with Bluetooth, like the D450? Print straight from this phone, no PC needed. "
                 + "Pair it once in Android's Bluetooth settings, then choose it here.");
-        btMain.setText(bt ? "Print a label" : "Choose your printer");
+        btMain.setText("Choose your printer");
+        btMain.setVisibility(bt ? View.GONE : View.VISIBLE);
         btTest.setVisibility(bt ? View.VISIBLE : View.GONE);
         btChange.setVisibility(bt ? View.VISIBLE : View.GONE);
         btRemove.setVisibility(bt ? View.VISIBLE : View.GONE);
@@ -460,7 +755,8 @@ public class MainActivity extends Activity {
             pcState.setText("Label printer plugged into a Windows PC? Install the free Label Bridge PC app, "
                     + "then scan the code it shows. Labels go over your home Wi-Fi.");
         }
-        pcMain.setText(pc ? "Print a label" : "Scan the PC's QR code");
+        pcMain.setText("Scan the PC's QR code");
+        pcMain.setVisibility(pc ? View.GONE : View.VISIBLE);
         getPcApp.setVisibility(pc ? View.GONE : View.VISIBLE);
         pcTest.setVisibility(pc ? View.VISIBLE : View.GONE);
         pcRemove.setVisibility(pc ? View.VISIBLE : View.GONE);
@@ -469,11 +765,18 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ recent labels
 
-    /** The Last label card: shown once something's been printed and a way to print is set up. */
+    /** The Print page's cards: Print a label, Last label, and the Shipments invitation. */
     private void refreshRecent() {
-        java.util.List<History.Entry> h = History.list(this);
-        boolean show = !h.isEmpty() && (prefs.btReady() || prefs.pcReady());
+        boolean bt = prefs.btReady(), pc = prefs.pcReady();
+        printNow.setVisibility(bt || pc ? View.VISIBLE : View.GONE);
+        printWhere.setVisibility(bt || pc ? View.VISIBLE : View.GONE);
+        printWhere.setText(bt && pc ? "Over Bluetooth or through your PC (you'll be asked)"
+                : bt ? "On " + prefs.btName() + " over Bluetooth" : "Through your PC");
+        java.util.List<History.Entry> h = History.printed(this);
+        boolean show = !h.isEmpty() && (bt || pc);
         recent.setVisibility(show ? View.VISIBLE : View.GONE);
+        invite.setVisibility((bt || pc) && !prefs.shipmentsOn() && !prefs.shipmentsInviteDone()
+                ? View.VISIBLE : View.GONE);
         if (!show) return;
         History.Entry last = h.get(0);
         lastLabel.setText(last.name + "  ·  " + History.when(this, last.time));
@@ -494,7 +797,7 @@ public class MainActivity extends Activity {
     }
 
     private void showRecent() {
-        java.util.List<History.Entry> h = History.list(this);
+        java.util.List<History.Entry> h = History.printed(this);
         if (h.isEmpty()) { refreshRecent(); return; }
         String[] rows = new String[h.size()];
         for (int i = 0; i < h.size(); i++) {
@@ -527,7 +830,7 @@ public class MainActivity extends Activity {
     private void choosePdfs() {
         boolean bt = prefs.btReady(), pc = prefs.pcReady();
         if (!bt && !pc) {
-            note.setText("Set up a Bluetooth printer or your PC first (above).");
+            note.setText("Set up a Bluetooth printer or your PC first (below).");
             return;
         }
         if (bt && pc) {

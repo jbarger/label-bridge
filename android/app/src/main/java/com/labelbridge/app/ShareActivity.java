@@ -70,17 +70,39 @@ public class ShareActivity extends Activity {
         final PrintClient client = new PrintClient(getApplicationContext());
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
-            int ok = 0;
+            int ok = 0, skipped = 0;
             PrintClient.Result stuck = null;
             for (int i = 0; i < uris.size(); i++) {
                 Uri u = uris.get(i);
                 String name = again != null ? again.name : client.displayName(u);
                 String prefix = uris.size() > 1 ? (i + 1) + "/" + uris.size() + "  " : "";
                 append(prefix + name + " …");
-                PrintClient.Result r = again != null ? reprint(app, route, again) : Printing.print(app, route, u);
+                byte[] pdf;
+                PrintClient.Result r;
+                try {
+                    pdf = again != null ? readFile(again.file(app)) : client.readAll(u);
+                } catch (SecurityException e) {  // the sharing app didn't let us read the file
+                    append("    ✗ Label Bridge wasn't allowed to open this file. Try sharing it again, "
+                            + "or save it to Downloads first.");
+                    continue;
+                } catch (Exception e) {
+                    append("    ✗ couldn't read the file: " + e.getMessage());
+                    continue;
+                }
+                // Same label shared twice? Ask before using another label from the roll.
+                Shipments.Item before = again != null ? null : Shipments.printedBefore(app, pdf);
+                History.Entry kept = again != null || before != null ? null : History.printedBefore(app, pdf);
+                if ((before != null || kept != null) && !askPrintAgain(before, kept)) {
+                    append("    skipped: already printed "
+                            + History.when(app, before != null ? before.last : kept.time).toLowerCase());
+                    skipped++;
+                    continue;
+                }
+                r = Printing.print(app, route, pdf, name);
                 // Keep a copy for "Reprint", even if it failed (that's when you'll want it again).
-                if (again != null) History.touch(app, again.id, route);
-                else History.add(app, u, name, route);  // skipped quietly if the file can't be read
+                if (again != null) History.touch(app, again.id, route, r.ok);
+                else History.add(app, pdf, name, route, r.ok);
+                Shipments.record(app, pdf, name, route, r.ok);
                 if (r.ok) ok++;
                 if (r.fixable && stuck == null) stuck = r;
                 String mark = "printed".equals(r.status) ? "✓ printed"
@@ -90,15 +112,18 @@ public class ShareActivity extends Activity {
                         : "stuck".equals(r.status) ? "⚠ " + r.detail : "✗ " + r.detail;
                 append("    " + mark);
             }
-            final int good = ok;
+            final int good = ok, skip = skipped;
             final PrintClient.Result help = stuck;
             ui.post(() -> {
-                boolean allGood = good == uris.size();
+                int wanted = uris.size() - skip;
+                boolean allGood = good == wanted;
                 // After the 3rd, 15th and 40th good label, offer Play's review card instead of closing by itself.
-                boolean review = Reviews.recordPrinted(this, good) && allGood && help == null;
-                done(allGood
-                        ? (uris.size() == 1 ? "Done! Your label's ready to stick on." : "Done! All " + good + " labels sent.")
-                        : (uris.size() - good) + " of " + uris.size() + " didn't print.", allGood, !review);
+                boolean review = Reviews.recordPrinted(this, good) && allGood && good > 0 && help == null;
+                String summary = wanted == 0 ? "Nothing printed: you'd already printed " + (skip == 1 ? "it." : "them.")
+                        : allGood ? (good == 1 ? "Done! Your label's ready to stick on." : "Done! All " + good + " labels sent.")
+                        : (wanted - good) + " of " + wanted + " didn't print.";
+                done(summary, allGood && good > 0, !review);
+                if (wanted == 0) title.setText("Already printed");
                 if (review) ui.postDelayed(() -> {
                     if (!isFinishing()) Reviews.ask(this, () -> ui.postDelayed(this::finish, 1500));
                 }, 1200);
@@ -107,15 +132,37 @@ public class ShareActivity extends Activity {
         }, "send-labels").start();
     }
 
-    /** A kept copy, sent with its original file name (the PC saves labels under that name). */
-    private static PrintClient.Result reprint(android.content.Context c, String route, History.Entry e) {
-        byte[] pdf;
-        try (java.io.FileInputStream in = new java.io.FileInputStream(e.file(c))) {
-            pdf = PrintClient.readFully(in);
-        } catch (java.io.IOException x) {
-            return new PrintClient.Result(false, "error", "couldn't open the saved copy: " + x.getMessage());
+    private static byte[] readFile(java.io.File f) throws java.io.IOException {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            return PrintClient.readFully(in);
         }
-        return Printing.print(c, route, pdf, e.name);
+    }
+
+    /** From the printing thread: show "Print it again?" and wait for the answer. */
+    private boolean askPrintAgain(Shipments.Item before, History.Entry kept) {
+        final boolean[] yes = {false};
+        final java.util.concurrent.CountDownLatch answered = new java.util.concurrent.CountDownLatch(1);
+        ui.post(() -> {
+            if (isFinishing()) { answered.countDown(); return; }
+            String who = before == null || before.buyer.isEmpty() ? "" : " for " + before.buyer
+                    + (before.place.isEmpty() ? "" : " (" + before.place + ")");
+            long when = before != null ? before.last : kept.time;
+            new android.app.AlertDialog.Builder(this, Brand.DIALOG)
+                    .setTitle("Already printed")
+                    .setMessage("You printed this label" + who + " " + History.when(this, when).toLowerCase()
+                            + (before != null && before.count > 1 ? " (" + before.count + " times so far)" : "")
+                            + ".\n\nPrint it again?")
+                    .setPositiveButton("Print again", (d, w) -> yes[0] = true)
+                    .setNegativeButton("Skip", null)
+                    .setOnDismissListener(d -> answered.countDown())
+                    .show();
+        });
+        try {
+            answered.await();
+        } catch (InterruptedException e) {
+            return false;
+        }
+        return yes[0];
     }
 
     static List<Uri> collectUris(Intent in) {

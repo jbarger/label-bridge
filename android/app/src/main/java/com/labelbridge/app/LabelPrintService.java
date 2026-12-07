@@ -57,7 +57,8 @@ public class LabelPrintService extends PrintService {
                 byte[] pdf = PrintClient.readFully(in);
                 String file = name.toLowerCase().endsWith(".pdf") ? name : name + ".pdf";
                 r = Printing.print(getApplicationContext(), route, pdf, file);
-                History.add(getApplicationContext(), pdf, file, route);
+                History.add(getApplicationContext(), pdf, file, route, r.ok);
+                Shipments.record(getApplicationContext(), pdf, file, route, r.ok);
             } catch (Exception e) {
                 r = new PrintClient.Result(false, "error", "couldn't read the print job: " + e.getMessage());
             }

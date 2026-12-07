@@ -46,7 +46,7 @@
         <!-- Fetch Google's QR scanner when the app is installed, so the first scan is instant. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="barcode_ui" />
+            android:value="barcode_ui,barcode,ocr" />
 
         <!-- Prints shared PDFs. Started by the Share entries below or by the app itself. -->
         <activity

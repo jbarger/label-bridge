@@ -1,3 +1,4 @@
-• Reprint: label jammed or came out crooked? Tap "Reprint last label" on the home screen
-• Recent labels: your last 10 labels, ready to print again with one tap
-• Copies stay on your phone only and can be cleared any time
+• NEW Shipments (turn it on in ⚙ Settings): every label you print shows the buyer, city, marketplace and tracking number
+• Tick off packages as you drop them off, add notes, track, and export a spreadsheet
+• Warns you before printing the same label twice, so you don't waste a label
+• Printers and app options now live under ⚙ Settings
