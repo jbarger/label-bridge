@@ -1,1 +1,1 @@
-Print Vinted labels from your phone on a D450 thermal printer. No PC needed.
+Print Vinted, Poshmark & eBay shipping labels on a 4x6 thermal label printer

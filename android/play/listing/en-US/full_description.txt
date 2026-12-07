@@ -1,4 +1,4 @@
-Sold something on Vinted? Print the shipping label straight from your phone on your D450 thermal label printer over Bluetooth. No PC, no emailing yourself PDFs, no cropping, no wasted labels.
+Sold something on Vinted, Poshmark or eBay? Print the shipping label straight from your phone on your 4x6 thermal label printer over Bluetooth. No PC, no emailing yourself PDFs, no cropping, no wasted labels.
 
 Vinted and the carriers send labels as full-page PDFs. Label Bridge finds the label on the page, crops it, rotates it if needed and prints it full-size and sharp on a 4x6 thermal label, right from your phone.
 
@@ -12,6 +12,16 @@ SET UP IN A MINUTE
 1. Pair the printer with your phone in Android's Bluetooth settings.
 2. Open Label Bridge, tap "Choose Bluetooth printer" and print a test label.
 3. Done. Share any label PDF to print it.
+
+KEEP TRACK OF YOUR SHIPMENTS (optional)
+Turn on Shipments in Settings and every label you print shows up in a list with the buyer, city, marketplace and tracking number, read from the label right on your phone.
+• Tick off packages as you drop them off, so nothing gets left behind.
+• Track any package with one tap, without leaving the app.
+• Add notes, search, and export a spreadsheet for your records.
+• Label Bridge warns you before you print the same label twice, so you don't waste a label.
+
+REPRINT IN ONE TAP
+Label jammed or smudged? Reprint your last label, or pick one of your recent labels, without hunting for the PDF again.
 
 MADE FOR THE D450
 Label Bridge was built and tested with the D450 Bluetooth 4x6 printer. Many other 4x6 Bluetooth thermal printers use the same printer language (TSPL), and the built-in printer check tells you in a minute whether yours works.
