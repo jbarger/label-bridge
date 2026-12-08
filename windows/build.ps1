@@ -19,7 +19,7 @@ try {
 
     Invoke-Tool python -m PyInstaller --noconfirm --clean --windowed --name LabelBridge `
         --icon $ico --add-data "$ico;." `
-        --hidden-import pystray._win32 --collect-submodules zeroconf `
+        --hidden-import pystray._win32 --hidden-import win32timezone --collect-submodules zeroconf `
         --distpath "$work\dist" --workpath "$work\work" --specpath $work `
         (Join-Path $here 'labelprinter.py')
 

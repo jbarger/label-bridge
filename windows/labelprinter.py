@@ -42,7 +42,7 @@ import pymupdf
 from PIL import Image
 
 APP_NAME = "Label Bridge"
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 
 FROZEN = getattr(sys, "frozen", False)
 APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
@@ -462,6 +462,7 @@ FIX_STEPS = (
 def queue_jobs(printer: str) -> list[dict]:
     """Jobs in the Windows queue that haven't finished (printed / deleted jobs are left out)."""
     import win32print
+    import win32timezone  # noqa: F401  EnumJobs returns submit times that need it; PyInstaller misses it otherwise
     h = win32print.OpenPrinter(printer)
     try:
         jobs = win32print.EnumJobs(h, 0, 999, 1)
