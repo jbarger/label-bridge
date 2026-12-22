@@ -56,9 +56,13 @@ The listing text lives in `android/play/listing/en-US/` (`title.txt`,
    Only release builds use the real IDs. Debug builds always show test ads, so
    tapping ads while developing can't get the AdMob account flagged for invalid
    clicks. Never tap the ads in a release build on your own phone.
-   (Done for this app: app ID `ca-app-pub-2998407251577742~7175076457`, banner
-   unit "Label Bridge banner". Both IDs are public once the app ships, so they
-   are fine to keep here.)
+   (Done for this app: app ID `ca-app-pub-2998407251577742~2994515642`, the
+   AdMob app "Label Bridge: Shipping Labels" that is linked to the Play listing,
+   banner unit "Main banner" `ca-app-pub-2998407251577742/9674551590`. Both IDs
+   are public once the app ships, so they are fine to keep here. Before 2.6.1
+   the app used an unlinked AdMob app, `~7175076457`, which AdMob kept on
+   limited ad serving. Its Play listing had been linked to a second AdMob app
+   instead. Create ad units under the AdMob app that is linked to the store.)
 3. In AdMob, open **Privacy & messaging** and publish a **GDPR** message (and a
    US-states message). The app already shows it through the User Messaging Platform.
 4. **app-ads.txt:** AdMob checks `https://<your website's domain>/app-ads.txt`.
