@@ -105,9 +105,8 @@ final class BluetoothPrinter {
         try {
             try (FileOutputStream f = new FileOutputStream(tmp)) { f.write(pdf); }
             return withSocket(link -> {
-                int[] pages = {0};
-                LabelRenderer.render(tmp, (i, n, tspl) -> { link.page(tspl); pages[0] = n; });
-                return pages[0] == 1 ? "printed" : "printed " + pages[0] + " labels";
+                int n = LabelRenderer.render(tmp, link::page);
+                return n == 1 ? "printed" : "printed " + n + " labels";
             });
         } catch (IOException e) {
             return new PrintClient.Result(false, "error", e.getMessage());

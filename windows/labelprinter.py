@@ -42,7 +42,7 @@ import pymupdf
 from PIL import Image
 
 APP_NAME = "Label Bridge"
-VERSION = "2.2.1"
+VERSION = "2.3.0"
 
 FROZEN = getattr(sys, "frozen", False)
 APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
@@ -87,6 +87,7 @@ DEFAULT_CONFIG = {
     "poll_seconds": 2.0,
     "min_gap_in": 0.2,                 # blank gap that separates the label from other page content
     "margin_in": 0.08,                 # white border kept around the detected content
+    "shift_right_in": 0.0,             # moves the print sideways on the label; negative = left
     "rotate_landscape": "clockwise",   # "clockwise" or "counterclockwise"
     "bw_threshold": 170,               # 0-255; grey darker than this prints black
     "server_enabled": True,            # accept labels from the Label Bridge phone app over home Wi-Fi
@@ -240,16 +241,85 @@ def _xy_cut(ink: np.ndarray, ox: int, oy: int, gap: int, out: list[Box]) -> None
     out.append(Box(ox, oy, ox + ink.shape[1], oy + ink.shape[0]))
 
 
+# What a 4x6 shipping label looks like on the page, in inches. The long side goes past 6 because
+# some stores add their own return barcodes to the end of the label.
+LABEL_SHORT_IN = (3.3, 4.75)
+LABEL_LONG_IN = (5.0, 8.6)
+TALL_BAR_IN = 0.6   # tracking barcodes are at least this tall; order-number barcodes on packing slips aren't
+MIN_TALL_BARS = 20
+
+
+def _tall_bars(ink: np.ndarray, length: int) -> int:
+    """Most vertical bars, each at least `length` px tall, crossed by any one row."""
+    if ink.shape[0] < length:
+        return 0
+    total = np.cumsum(np.pad(ink.astype(np.int32), ((1, 0), (0, 0))), axis=0)
+    solid = (total[length:] - total[:-length]) == length
+    starts = solid & ~np.pad(solid, ((0, 0), (1, 0)))[:, :-1]
+    return int(starts.sum(axis=1).max())
+
+
+def _looks_like_label(ink: np.ndarray, b: Box, dpi: float) -> bool:
+    """Label-sized, with a tall barcode whose bars run along the long side."""
+    w, h = (b.x1 - b.x0) / dpi, (b.y1 - b.y0) / dpi
+    if not (LABEL_SHORT_IN[0] <= min(w, h) <= LABEL_SHORT_IN[1] and LABEL_LONG_IN[0] <= max(w, h) <= LABEL_LONG_IN[1]):
+        return False
+    part = ink[b.y0:b.y1, b.x0:b.x1]
+    return _tall_bars(part.T if w > h else part, round(TALL_BAR_IN * dpi)) >= MIN_TALL_BARS
+
+
+def _split_at_rules(ink: np.ndarray, b: Box, dpi: float) -> list[Box]:
+    """The parts of a block on either side of thin lines (solid or dashed) that run right across it."""
+    parts: list[Box] = []
+    dash, thin = round(0.15 * dpi), round(0.05 * dpi)
+    for axis in (0, 1):
+        block = ink[b.y0:b.y1, b.x0:b.x1]
+        lines = block if axis == 0 else block.T
+        # A row is part of a rule if ink, ignoring dash-sized gaps, covers most of its length.
+        across = np.array([len(row) - sum(e - s for s, e in _runs(row, False) if e - s > dash)
+                           >= 0.85 * len(row) for row in lines])
+        rules = [(s, e) for s, e in _runs(across, True) if e - s <= thin]
+        if not rules:
+            continue
+        for s, e in zip([0] + [r[1] for r in rules], [r[0] for r in rules] + [len(lines)]):
+            seg = lines[s:e]
+            if not seg.any():
+                continue
+            rows, cols = np.flatnonzero(seg.any(axis=1)), np.flatnonzero(seg.any(axis=0))
+            r0, r1, c0, c1 = s + int(rows[0]), s + int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
+            parts.append(Box(b.x0 + c0, b.y0 + r0, b.x0 + c1, b.y0 + r1) if axis == 0
+                         else Box(b.x0 + r0, b.y0 + c0, b.x0 + r1, b.y0 + c1))
+    return parts
+
+
+def _choose_block(ink: np.ndarray, blocks: list[Box], dpi: float) -> Box:
+    """The label among the page's blocks: normally the largest one.
+
+    Return pages often put a packing slip or instructions on the same sheet, separated from
+    the label only by a line. If the largest block isn't a label by itself, look for one among
+    the other blocks and on either side of such lines.
+    """
+    best = max(blocks, key=lambda b: b.area)
+    if _looks_like_label(ink, best, dpi):
+        return best
+    parts = blocks + [p for b in blocks for p in _split_at_rules(ink, b, dpi)]
+    return max((p for p in parts if _looks_like_label(ink, p, dpi)), key=lambda b: b.area, default=best)
+
+
+class BlankPage(ValueError):
+    pass
+
+
 def find_label_box(page: pymupdf.Page, cfg: dict, analysis_dpi: int = 150) -> pymupdf.Rect:
     """Return the label's bounding box in page points (displayed orientation)."""
     pix = page.get_pixmap(dpi=analysis_dpi, colorspace=pymupdf.csGRAY, alpha=False)
     gray = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
     ink = gray < 240  # low bar so faint antialiased border lines still join the label
     if not ink.any():
-        raise ValueError("page is blank")
+        raise BlankPage("page is blank")
     blocks: list[Box] = []
     _xy_cut(ink, 0, 0, max(2, round(cfg["min_gap_in"] * analysis_dpi)), blocks)
-    best = max(blocks, key=lambda b: b.area)
+    best = _choose_block(ink, blocks, analysis_dpi)
     k = 72.0 / analysis_dpi
     m = cfg["margin_in"] * 72.0
     r = pymupdf.Rect(best.x0 * k - m, best.y0 * k - m, best.x1 * k + m, best.y1 * k + m)
@@ -261,13 +331,19 @@ def label_size_px(cfg: dict) -> tuple[int, int]:
     return round(cfg["label_width_in"] * cfg["dpi"]), round(cfg["label_height_in"] * cfg["dpi"])
 
 
-def render_label(page: pymupdf.Page, cfg: dict, target: tuple[int, int] | None = None) -> Image.Image:
-    """Crop, rotate and scale one PDF page to a black-and-white label image of `target` px."""
+def render_label(page: pymupdf.Page, cfg: dict, target: tuple[int, int] | None = None,
+                 shift: int = 0) -> Image.Image:
+    """Crop, rotate and scale one PDF page to a black-and-white label image of `target` px.
+
+    `shift` px to the right makes up for a printer that prints off-centre. The printer can't
+    reach that much of the far edge, so wide labels are scaled to what is left.
+    """
     tw, th = target or label_size_px(cfg)
+    usable = tw - abs(shift)
     box = find_label_box(page, cfg)
     rotate = (box.width > box.height) != (tw > th)
     cw, ch = (box.height, box.width) if rotate else (box.width, box.height)
-    zoom = min(tw / cw, th / ch)
+    zoom = min(usable / cw, th / ch)
 
     # Render at exactly the printer's resolution so barcode bars land on whole dots.
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=None, colorspace=pymupdf.csGRAY, alpha=False)
@@ -276,16 +352,17 @@ def render_label(page: pymupdf.Page, cfg: dict, target: tuple[int, int] | None =
     if rotate:
         img = img.transpose(Image.Transpose.ROTATE_270 if cfg["rotate_landscape"] == "clockwise"
                             else Image.Transpose.ROTATE_90)
-    if img.width > tw or img.height > th:  # rounding guard
-        img.thumbnail((tw, th), Image.Resampling.LANCZOS)
+    if img.width > usable or img.height > th:  # rounding guard
+        img.thumbnail((usable, th), Image.Resampling.LANCZOS)
 
     canvas = Image.new("L", (tw, th), 255)
-    canvas.paste(img, ((tw - img.width) // 2, (th - img.height) // 2))
+    left = min(max((tw - img.width) // 2 + shift, 0), tw - img.width)
+    canvas.paste(img, (left, (th - img.height) // 2))
     thr = cfg["bw_threshold"]
     return canvas.point(lambda v: 0 if v < thr else 255)
 
 
-def render_pdf(src: Path | bytes, cfg: dict, target: tuple[int, int] | None = None) -> list[Image.Image]:
+def render_pdf(src: Path | bytes, cfg: dict, target: tuple[int, int] | None = None, shift: int = 0) -> list[Image.Image]:
     # Open from memory: a PDF that fails to parse must not leave a handle on the file,
     # or it can't be moved to Failed/ afterwards.
     data = src if isinstance(src, (bytes, bytearray)) else Path(src).read_bytes()
@@ -300,7 +377,15 @@ def render_pdf(src: Path | bytes, cfg: dict, target: tuple[int, int] | None = No
             if max(p.rect.width, p.rect.height) > MAX_PAGE_SIDE_PT:
                 raise ValueError(f"page {p.number + 1} is {p.rect.width / 72:.0f} x {p.rect.height / 72:.0f} "
                                  "inches; that isn't a shipping label")
-        return [render_label(p, cfg, target) for p in doc]
+        images = []
+        for p in doc:
+            try:
+                images.append(render_label(p, cfg, target, shift))
+            except BlankPage:  # web pages printed to PDF often end with an empty page
+                log.info("skipped page %d: it is blank", p.number + 1)
+        if not images:
+            raise BlankPage("the PDF is blank")
+        return images
 
 
 # --------------------------------------------------------------------------- printing
@@ -689,7 +774,7 @@ def print_pdf(src: Path | bytes, cfg: dict, doc_name: str, report: dict | None =
     if problem:  # don't queue a label that would print hours later, out of the blue
         raise PrinterNotReady(problem)
     with printer_dc(cfg) as (dc, printer, (pw, ph)):
-        images = render_pdf(src, cfg, (pw, ph))
+        images = render_pdf(src, cfg, (pw, ph), round(cfg["shift_right_in"] * pw / cfg["label_width_in"]))
         job_id = dc.StartDoc(doc_name)
         for img in images:
             dc.StartPage()

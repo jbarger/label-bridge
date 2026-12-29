@@ -88,6 +88,7 @@ Changes take effect within a couple of seconds.
 |---|---|
 | `margin_in` | white border around the label. Raise it if the edges get clipped |
 | `min_gap_in` | how big a blank gap must be to separate the label from other page content. Lower it if instruction text is being included; raise it if part of the label is cut off |
+| `shift_right_in` | moves the print sideways on the label, in inches, if the left and right margins are uneven. Use half the difference between the two margins; negative moves it left |
 | `rotate_landscape` | `"clockwise"` or `"counterclockwise"` for landscape labels |
 | `bw_threshold` | 0–255; raise it to print light-grey text darker |
 | `label_width_in` / `label_height_in` | label size (default 4 × 6) |

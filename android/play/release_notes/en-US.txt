@@ -1,4 +1,2 @@
-• NEW Shipments (turn it on in ⚙ Settings): every label you print shows the buyer, city, marketplace and tracking number
-• Tick off packages as you drop them off, add notes, track, and export a spreadsheet
-• Warns you before printing the same label twice, so you don't waste a label
-• Printers and app options now live under ⚙ Settings
+• Return labels: when the label shares a page with a packing slip or instructions, only the shipping label is printed now
+• Blank pages at the end of a PDF are skipped instead of wasting a label or stopping the print
